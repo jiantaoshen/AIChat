@@ -7,13 +7,7 @@ Kokoro runs in the ASP.NET Core process via the `KokoroSharp.CPU` NuGet package.
 
 ## Models and voices
 
-Run from the repository root.
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-kokoro.ps1
-```
-
-Use `-Language zh` or `-Language en` to download only one model. The script downloads the official release assets into the configured model paths. If the machine already has the two files, place `kokoro-zh.onnx` and `kokoro.onnx` under `tools/kokoro/models/` or set the model paths in `backend/appsettings.json`. [Upstream model release](https://github.com/Lyrcaxis/KokoroSharpBinaries/releases/tag/v2.0.0)
+Follow the [manual model download instructions](README.md#download-the-models). Each language uses its own ONNX file. You can download only the model for the language you plan to use.
 
 Configure the model paths and preset voices under `Kokoro` in `backend/appsettings.json`. Kokoro loads each model on its first use and logs the load time. Check `kokoroModelsInstalled` at [the backend health endpoint](http://localhost:5191/health) to confirm the model files are present.
 

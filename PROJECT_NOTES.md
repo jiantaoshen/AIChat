@@ -126,12 +126,6 @@ backend/Services/Speech/SpeechSynthesisService.cs
 backend/Services/Speech/KokoroSpeechSynthesizer.cs
 → in-process KokoroSharp inference, cached ONNX sessions, and WAV encoding
 
-scripts/project-config.ps1
-→ reads canonical committed runtime defaults from backend/appsettings.json for launcher scripts
-
-scripts/setup-kokoro.ps1
-→ downloads the Kokoro models to the configured project paths
-
 tests/AiAvatar.Backend.Tests/*
 → backend policy/parser + real SQLite atomicity/idempotency/context/concurrency/TTS regression tests
 
@@ -143,8 +137,8 @@ frontend/tests/*
 
 Do not duplicate installation steps or runtime policy lists here.
 
-- `README.md` — overview, architecture, quick start, and links.
-- `WINDOWS_SETUP.md` — canonical Windows prerequisites, installation, startup, verification, and recovery.
+- `README.md` - overview, architecture, model downloads, and quick start.
+- `WINDOWS_SETUP.md` - Windows prerequisites, dependency installation, startup, verification, and recovery.
 - `VOICE_TTS_SETUP_WINDOWS.md` — TTS-specific setup, operation, service-discovery behavior, and troubleshooting; implementation-owned policy lists must be referenced rather than copied.
 - `PROJECT_NOTES.md` — current engineering boundaries, invariants, and code ownership. When an ownership boundary moves in code, update this file in the same change.
 

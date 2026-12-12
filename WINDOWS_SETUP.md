@@ -1,9 +1,4 @@
-<!-- This is the canonical Windows installation document. Keep shared prerequisites, versions, setup commands, startup, and verification here instead of copying them into other docs. -->
 # Windows 11 setup
-
-This file is the **single canonical Windows setup document** for the project.
-
-`README.md` should only link here for installation. `VOICE_TTS_SETUP_WINDOWS.md` contains TTS-specific operation and troubleshooting after installation; it does not duplicate the general setup sequence.
 
 ## Required software
 
@@ -33,97 +28,44 @@ Run commands from the repository root.
 
 ### 1. Install the Qwen and Kokoro models
 
-[Download the matching Q4_K_M GGUF](https://huggingface.co/fzhnk/qwen3-4b-instruct-2507-gguf) and pass its file path to the setup script. An existing model at the configured path is ready to use.
+Follow the [manual model download instructions](README.md#download-the-models). To use a GGUF you already have elsewhere, set `LLamaSharp__ModelPath` in the terminal that will start the backend.
+
+### 2. Install the frontend dependencies
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-llm.ps1 -SourceGguf "C:\Models\qwen3-4b-instruct-2507-q4_K_M.gguf"
+npm --prefix frontend ci
 ```
 
-Download the Kokoro models for Mandarin and English.
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-kokoro.ps1
-```
-
-### 2. Install the application dependencies
-
-```powershell
-.\SETUP_WINDOWS.cmd
-```
-
-The setup script:
-
-- validates the required .NET and Node/npm tools
-- restores and builds the .NET backend
-- creates `frontend/.env.local` from the example when required
-- installs frontend dependencies from `frontend/package-lock.json` with `npm ci`
-- runs frontend type checking and linting
-
-The committed lockfile is authoritative for frontend dependency installation. `npm install` is only a fallback in development when the lockfile is absent; reproducible verification requires the lockfile.
+`dotnet run` restores the backend's NuGet packages on the first run. If you use a custom backend URL, configure `NEXT_PUBLIC_API_BASE_URL` using `frontend/.env.local.example`.
 
 ## Start
 
+Start the backend from the repository root.
+
 ```powershell
-.\RUN_WINDOWS.cmd
+cd backend
+dotnet run
 ```
 
-Local services:
+In a second terminal from the repository root, start the frontend.
 
-```text
-Frontend:   http://localhost:3000
-Backend:    http://localhost:5191
+```powershell
+cd frontend
+npm run dev
 ```
 
-LLamaSharp and Kokoro run inside the backend and load their models on first use. Configuration comes from `backend/appsettings.json`. Check [the backend health endpoint](http://localhost:5191/health) for `chatProvider` and `modelInstalled`.
+LLamaSharp and Kokoro load their models on first use. Open [the frontend](http://localhost:3000) or check model status at [the backend health endpoint](http://localhost:5191/health).
 
 This build intentionally contains no microphone, Push-to-Talk, Whisper, or ASR input path.
 
 ## Verify
 
-Run the repository verification pipeline with:
+From the repository root, run the executable backend test project and the frontend's tests, type check, lint, and production build.
 
 ```powershell
-.\VERIFY_WINDOWS.cmd
+dotnet run --project tests/AiAvatar.Backend.Tests/AiAvatar.Backend.Tests.csproj -c Release
+npm --prefix frontend run check
 ```
-
-Verification performs:
-
-```text
-.NET restore
-.NET Release build
-npm ci from package-lock.json
-TypeScript typecheck
-ESLint
-Next.js production build
-```
-
-`package-lock.json` is required by the verification script so CI-style checks are reproducible instead of depending on an existing `node_modules` directory.
-
-## Manual recovery commands
-
-Use these only when diagnosing the normal root scripts.
-
-Backend:
-
-```powershell
-cd backend
-dotnet restore
-dotnet build -c Release
-dotnet run
-```
-
-Frontend in a second PowerShell window:
-
-```powershell
-cd frontend
-npm ci
-Copy-Item .env.local.example .env.local -ErrorAction SilentlyContinue
-npm run dev
-```
-
-If `frontend/.env.local` already exists, keep the existing file instead of overwriting local configuration.
-
-For model paths, voice configuration, and speech troubleshooting, see [VOICE_TTS_SETUP_WINDOWS.md](VOICE_TTS_SETUP_WINDOWS.md).
 
 ## Database
 
@@ -145,7 +87,7 @@ The database file itself is local runtime state and should not be committed.
 
 ### The chat model is unavailable
 
-Check `LLamaSharp:ModelPath` and the backend logs. Run `scripts/setup-llm.ps1` from the repository root to import the GGUF. You can also set `LLamaSharp__ModelPath` in the environment to point directly to an existing model.
+Check the GGUF path in `LLamaSharp:ModelPath` and the backend logs. To use a model in another folder, set `LLamaSharp__ModelPath` before starting the backend.
 
 ### Historical raw inference benchmark
 

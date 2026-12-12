@@ -65,25 +65,37 @@ Chat with an expressive visual-novel-style character that remembers conversation
 - **Conversation memory** - chats are stored locally with SQLite
 - **Local-first** - no cloud API is required for the main chat and speech path
 - **Responsive interaction** - new messages can interrupt old speech safely
-- **Built for Windows 11** - one-command startup after setup
+- **Built for Windows 11** - standard .NET and npm commands
 
 ## Quick Start
 
-First time here?
+### Download the models
 
-**[Follow the Windows 11 setup guide](WINDOWS_SETUP.md)**
+Download the model files manually and save them at the paths below, relative to the repository root. Create the model directories if needed.
 
-Then start AI Avatar:
+| Model | Download | Save as |
+| --- | --- | --- |
+| Qwen3 4B Instruct 2507 Q4_K_M | [Hugging Face GGUF](https://huggingface.co/fzhnk/qwen3-4b-instruct-2507-gguf/blob/main/qwen3-4b-instruct-2507-q4_K_M.gguf) | `tools/llm/models/qwen3-4b-instruct-2507-q4_k_m.gguf` |
+| Kokoro v1.1 Mandarin FP32 | [KokoroSharp release](https://github.com/Lyrcaxis/KokoroSharpBinaries/releases/download/v2.0.0/kokoro-zh.onnx) | `tools/kokoro/models/kokoro-zh.onnx` |
+| Kokoro v1.0 English FP32 | [KokoroSharp release](https://github.com/Lyrcaxis/KokoroSharpBinaries/releases/download/v2.0.0/kokoro.onnx) | `tools/kokoro/models/kokoro.onnx` |
+
+The `KokoroSharp.CPU` NuGet package includes the preset voices. The ONNX model weights are separate downloads. Use the linked KokoroSharp ONNX files for the default configuration.
+
+### Start the app
+
+For the first run, install the prerequisites and frontend dependencies in the [Windows 11 setup guide](WINDOWS_SETUP.md). Then start the backend and frontend in separate terminals from the repository root.
 
 ```powershell
-.\RUN_WINDOWS.cmd
+cd backend
+dotnet run
 ```
 
-Open:
-
-```text
-http://localhost:3000
+```powershell
+cd frontend
+npm run dev
 ```
+
+Open the [local app](http://localhost:3000).
 
 ## How It Works
 
@@ -119,11 +131,7 @@ The application controls **memory, validation, retries, timing, and speech behav
 
 ## Verify Your Setup
 
-Run the full verification pipeline:
-
-```powershell
-.\VERIFY_WINDOWS.cmd
-```
+Run the [backend tests and frontend checks](WINDOWS_SETUP.md#verify).
 
 ## Documentation
 

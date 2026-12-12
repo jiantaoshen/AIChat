@@ -1,6 +1,4 @@
 // This component composes the avatar stage, chat composer, and SQLite-backed conversation archive for one local chat session.
-"use client";
-
 import { AvatarStage } from "@/components/AvatarStage";
 import { ChatComposer } from "@/components/ChatComposer";
 import { ChatLogModal } from "@/components/ChatLogModal";

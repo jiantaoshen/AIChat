@@ -1,6 +1,4 @@
 // This component shows the current local conversation history in an accessible scrollable dialog and follows new messages while open.
-"use client";
-
 import { useEffect, useRef } from "react";
 import { Badge } from "@/components/ui/badge";
 import {

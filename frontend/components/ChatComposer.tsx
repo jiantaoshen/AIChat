@@ -1,6 +1,4 @@
 // This component renders only the chat text input and send button; session state and network behavior stay in useChatSession.
-"use client";
-
 import type { FormEvent, KeyboardEvent } from "react";
 import { LoaderCircleIcon, SendIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";

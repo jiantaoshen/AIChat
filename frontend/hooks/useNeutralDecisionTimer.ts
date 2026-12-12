@@ -1,6 +1,4 @@
 // This hook owns the temporary-expression timer. The caller validates both session and turn generation before applying the timeout result.
-"use client";
-
 import { useCallback, useEffect, useRef } from "react";
 import type { AvatarDecision } from "@/types/chat";
 

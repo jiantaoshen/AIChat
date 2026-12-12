@@ -1,6 +1,4 @@
 // This hook orchestrates one browser chat session while transport, reducer state, speech, and timers own their separate lifecycles.
-"use client";
-
 import { useCallback, useReducer, useRef, useState } from "react";
 import {
   chatSessionReducer,

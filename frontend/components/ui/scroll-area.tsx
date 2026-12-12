@@ -1,6 +1,4 @@
 // This file provides the shadcn/ui ScrollArea and owns reusable viewport focus, scrollbar, orientation, and thumb styling.
-"use client";
-
 import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
 import { cn } from "cn";
 

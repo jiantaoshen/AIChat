@@ -97,7 +97,7 @@ builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("NextJsDevelopment", policy =>
+    options.AddPolicy("LocalFrontend", policy =>
     {
         policy
             .WithOrigins("http://localhost:3000", "http://127.0.0.1:3000")
@@ -120,7 +120,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 
 app.UseExceptionHandler();
-app.UseCors("NextJsDevelopment");
+app.UseCors("LocalFrontend");
 app.MapHealthEndpoints();
 app.MapChatEndpoints();
 app.MapSpeechEndpoints();

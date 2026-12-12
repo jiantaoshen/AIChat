@@ -1,6 +1,4 @@
 // This component renders the SQLite-backed conversation archive and user-facing voice/session controls in the right sidebar.
-"use client";
-
 import { useEffect, useMemo, useState } from "react";
 import {
   LoaderCircleIcon,

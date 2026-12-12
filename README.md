@@ -124,7 +124,7 @@ The application controls **memory, validation, retries, timing, and speech behav
 | --- | --- |
 | AI model | Qwen GGUF + LLamaSharp |
 | Voice | KokoroSharp.CPU |
-| Frontend | Next.js + React + TypeScript |
+| Frontend | React + Vite + TypeScript |
 | Backend | ASP.NET Core + C# |
 | Memory | SQLite + EF Core |
 | Platform | Windows 11 |

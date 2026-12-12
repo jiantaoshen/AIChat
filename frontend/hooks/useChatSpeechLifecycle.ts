@@ -1,6 +1,4 @@
 // This hook owns TTS/replay plus temporary-expression timing for one chat turn and refuses stale speech/timer completions.
-"use client";
-
 import { useCallback } from "react";
 import { useAvatarSpeech } from "@/hooks/useAvatarSpeech";
 import {

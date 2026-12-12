@@ -1,11 +1,11 @@
-// This file is the backend composition root: it configures options, persistence, HTTP clients, centralized ProblemDetails handling, CORS, database startup, and endpoint groups.
+// Composes backend options, inference, persistence, and HTTP endpoints.
 using AiAvatar.Backend.Data;
 using AiAvatar.Backend.Endpoints;
 using AiAvatar.Backend.Infrastructure;
 using AiAvatar.Backend.Options;
 using AiAvatar.Backend.Services;
 using AiAvatar.Backend.Services.Concurrency;
-using AiAvatar.Backend.Services.Ollama;
+using AiAvatar.Backend.Services.LocalModel;
 using AiAvatar.Backend.Services.Persistence;
 using AiAvatar.Backend.Services.Speech;
 using Microsoft.Data.Sqlite;
@@ -16,27 +16,25 @@ var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls("http://localhost:5191");
 
 builder.Services
-    .AddOptions<OllamaOptions>()
-    .Bind(builder.Configuration.GetSection(OllamaOptions.SectionName))
-    .Validate(
-        options => !string.IsNullOrWhiteSpace(options.Model),
-        "Ollama:Model must be configured in backend/appsettings.json or an explicit ASP.NET Core configuration override.")
-    .Validate(
-        options => Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out _),
-        "Ollama:BaseUrl must be an absolute URI.")
+    .AddOptions<ChatModelOptions>()
+    .Bind(builder.Configuration.GetSection(ChatModelOptions.SectionName))
     .Validate(
         options => options.ContextLength > 0,
-        "Ollama:ContextLength must be greater than zero.")
-    .Validate(
-        options => options.NumGpu >= -1,
-        "Ollama:NumGpu must be -1 or greater. Use 0 for CPU inference or -1 for automatic GPU selection.")
+        "ChatModel:ContextLength must be greater than zero.")
+    .Validate(options => double.IsFinite(options.Temperature) && options.Temperature >= 0,
+        "ChatModel:Temperature must be a nonnegative finite value.")
     .Validate(
         options => options.MaxOutputTokens > 0 && options.MaxOutputTokens < options.ContextLength,
-        "Ollama:MaxOutputTokens must be greater than zero and smaller than ContextLength.")
+        "ChatModel:MaxOutputTokens must be greater than zero and smaller than ContextLength.")
     .Validate(
         options => options.ContextSafetyReserveTokens > 0 &&
                    options.MaxOutputTokens + options.ContextSafetyReserveTokens < options.ContextLength,
-        "Ollama:ContextSafetyReserveTokens must leave room inside ContextLength after the output reserve.")
+        "ChatModel:ContextSafetyReserveTokens must leave room inside ContextLength after the output reserve.")
+    .ValidateOnStart();
+builder.Services.AddOptions<LLamaSharpOptions>()
+    .Bind(builder.Configuration.GetSection(LLamaSharpOptions.SectionName))
+    .Validate(options => !string.IsNullOrWhiteSpace(options.ModelPath),
+        "LLamaSharp:ModelPath must be configured.")
     .ValidateOnStart();
 builder.Services.Configure<CharacterOptions>(
     builder.Configuration.GetSection(CharacterOptions.SectionName));
@@ -77,6 +75,7 @@ builder.Services.AddScoped<IChatTurnRepository, ChatTurnRepository>();
 builder.Services.AddScoped<IConversationHistoryReader, ConversationHistoryReader>();
 builder.Services.AddScoped<ConversationArchiveReader>();
 builder.Services.AddSingleton<ConversationContextPolicy>();
+builder.Services.AddSingleton<IChatDecisionGenerator, LLamaSharpChatDecisionGenerator>();
 builder.Services.AddScoped<ISpeechRepository, SpeechRepository>();
 builder.Services.AddScoped<ChatTurnService>();
 builder.Services.AddSingleton<ConversationTurnGate>();
@@ -95,15 +94,6 @@ builder.Services.AddProblemDetails(options =>
     };
 });
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
-
-builder.Services.AddSingleton<OllamaRequestFactory>();
-builder.Services.AddSingleton<OllamaResponseParser>();
-builder.Services.AddHttpClient<OllamaClient>(client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(120);
-});
-builder.Services.AddTransient<IChatDecisionGenerator>(serviceProvider =>
-    serviceProvider.GetRequiredService<OllamaClient>());
 
 builder.Services.AddCors(options =>
 {

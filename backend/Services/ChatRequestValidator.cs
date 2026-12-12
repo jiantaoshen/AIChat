@@ -1,6 +1,6 @@
 // This file validates one client chat turn before backend-owned conversation history is read or changed.
 using AiAvatar.Backend.Models;
-using AiAvatar.Backend.Services.Ollama;
+using AiAvatar.Backend.Services.LocalModel;
 
 namespace AiAvatar.Backend.Services;
 
@@ -51,7 +51,7 @@ public static class ChatRequestValidator
 
         if (!contextPolicy.CanFitCurrentUserMessage(request!.Message))
         {
-            return "Message cannot fit within the configured Ollama context window after " +
+            return "Message cannot fit within the configured model context window after " +
                    "reserving the system prompt, output tokens, and context safety margin.";
         }
 

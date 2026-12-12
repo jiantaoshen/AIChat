@@ -2,7 +2,7 @@ using AiAvatar.Backend.Data.Entities;
 using AiAvatar.Backend.Errors;
 using AiAvatar.Backend.Models;
 using AiAvatar.Backend.Options;
-using AiAvatar.Backend.Services.Ollama;
+using AiAvatar.Backend.Services.LocalModel;
 using AiAvatar.Backend.Services.Persistence;
 
 namespace AiAvatar.Backend.Tests;
@@ -181,9 +181,8 @@ public sealed class ConversationHistoryReaderTests
 
     private static ConversationContextPolicy CreatePolicy() =>
         new(
-            Microsoft.Extensions.Options.Options.Create(new OllamaOptions
+            Microsoft.Extensions.Options.Options.Create(new ChatModelOptions
             {
-                Model = "test-model",
                 ContextLength = 4096,
                 MaxOutputTokens = 280,
                 ContextSafetyReserveTokens = 128,

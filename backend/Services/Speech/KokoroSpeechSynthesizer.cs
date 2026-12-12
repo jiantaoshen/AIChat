@@ -107,7 +107,7 @@ public sealed class KokoroSpeechSynthesizer(
 
         if (!File.Exists(path))
         {
-            throw new FileNotFoundException("Kokoro model is missing. Run scripts/setup-kokoro.ps1.", path);
+            throw new FileNotFoundException("Kokoro model is missing. Download the matching ONNX file listed in README.md.", path);
         }
 
         var stopwatch = Stopwatch.StartNew();

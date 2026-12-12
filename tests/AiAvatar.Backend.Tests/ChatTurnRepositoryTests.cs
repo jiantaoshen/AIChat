@@ -27,7 +27,7 @@ public sealed class ChatTurnRepositoryTests
             conversationId: null,
             turnId: Guid.NewGuid(),
             userMessage: "hello",
-            ollamaResult: PersistenceTestFixture.Result("assistant"),
+            modelResult: PersistenceTestFixture.Result("assistant"),
             cancellationToken));
 
         Assert.Equal(0, await fixture.Db.Conversations.CountAsync(cancellationToken));

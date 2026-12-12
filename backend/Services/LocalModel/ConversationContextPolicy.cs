@@ -4,7 +4,7 @@ using AiAvatar.Backend.Models;
 using AiAvatar.Backend.Options;
 using Microsoft.Extensions.Options;
 
-namespace AiAvatar.Backend.Services.Ollama;
+namespace AiAvatar.Backend.Services.LocalModel;
 
 public sealed class ConversationContextPolicy
 {
@@ -12,14 +12,14 @@ public sealed class ConversationContextPolicy
     // of Content. This is intentionally conservative rather than tokenizer-specific.
     internal const int MessageFramingReserveTokens = 16;
 
-    private readonly OllamaOptions _ollama;
+    private readonly ChatModelOptions _model;
     private readonly int _systemPromptTokens;
 
     public ConversationContextPolicy(
-        IOptions<OllamaOptions> ollamaOptions,
+        IOptions<ChatModelOptions> modelOptions,
         IOptions<CharacterOptions> characterOptions)
     {
-        _ollama = ollamaOptions.Value;
+        _model = modelOptions.Value;
 
         var systemPrompt = AvatarSystemPrompt.Build(characterOptions.Value);
         _systemPromptTokens = EstimateConservativeTextTokens(systemPrompt) + MessageFramingReserveTokens;
@@ -27,20 +27,20 @@ public sealed class ConversationContextPolicy
         if (ConversationMessageBudgetTokens <= 0)
         {
             throw new InvalidOperationException(
-                "The configured Ollama context leaves no room for conversation messages after " +
+                "The configured model context leaves no room for conversation messages after " +
                 "reserving output tokens, system prompt tokens, and the context safety margin.");
         }
     }
 
-    public int ContextLength => _ollama.ContextLength;
+    public int ContextLength => _model.ContextLength;
 
-    public int MaxOutputTokens => _ollama.MaxOutputTokens;
+    public int MaxOutputTokens => _model.MaxOutputTokens;
 
-    public int ContextSafetyReserveTokens => _ollama.ContextSafetyReserveTokens;
+    public int ContextSafetyReserveTokens => _model.ContextSafetyReserveTokens;
 
     public int SystemPromptTokenEstimate => _systemPromptTokens;
 
-    // num_ctx must cover both prompt/input and generated output. The model-input side is
+    // The context window covers both prompt/input and generated output. Model input is
     // therefore bounded by context length minus the configured output reserve.
     public int InputTokenLimit => ContextLength - MaxOutputTokens;
 

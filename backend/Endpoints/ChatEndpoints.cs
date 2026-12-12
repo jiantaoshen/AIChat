@@ -1,7 +1,7 @@
 // This endpoint group validates one idempotent chat turn and delegates backend-owned history plus atomic persistence to ChatTurnService.
 using AiAvatar.Backend.Models;
 using AiAvatar.Backend.Services;
-using AiAvatar.Backend.Services.Ollama;
+using AiAvatar.Backend.Services.LocalModel;
 using AiAvatar.Backend.Services.Concurrency;
 using AiAvatar.Backend.Services.Persistence;
 
@@ -53,6 +53,7 @@ public static class ChatEndpoints
             Guid conversationId,
             ConversationArchiveReader archiveReader,
             ConversationTurnGate turnGate,
+            IChatDecisionGenerator decisionGenerator,
             CancellationToken cancellationToken) =>
         {
             using var lease = await turnGate.AcquireAsync(
@@ -61,6 +62,7 @@ public static class ChatEndpoints
                 cancellationToken);
 
             await archiveReader.DeleteAsync(conversationId, cancellationToken);
+            decisionGenerator.InvalidateConversation(conversationId);
             return Results.NoContent();
         });
 

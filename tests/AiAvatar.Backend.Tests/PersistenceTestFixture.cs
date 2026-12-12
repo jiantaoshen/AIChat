@@ -46,7 +46,7 @@ internal sealed class PersistenceTestFixture : IAsyncDisposable
             CreatedAtUtc = createdAtUtc,
         };
 
-    public static OllamaDecisionResult Result(
+    public static ModelDecisionResult Result(
         string speech,
         string language = "en") =>
         new(

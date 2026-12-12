@@ -1,6 +1,6 @@
-// Reports backend status, Ollama status, and which Kokoro models are installed.
+// Reports which local chat and speech models are installed.
 using AiAvatar.Backend.Models;
-using AiAvatar.Backend.Services.Ollama;
+using AiAvatar.Backend.Services.LocalModel;
 using AiAvatar.Backend.Services.Speech;
 
 namespace AiAvatar.Backend.Endpoints;
@@ -9,20 +9,20 @@ public static class HealthEndpoints
 {
     public static IEndpointRouteBuilder MapHealthEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/health", async (
-            OllamaClient ollama,
-            ISpeechSynthesizer speech,
-            CancellationToken cancellationToken) =>
+        endpoints.MapGet("/health", (
+            IChatDecisionGenerator model,
+            ISpeechSynthesizer speech) =>
         {
-            var ollamaStatus = await ollama.GetStatusAsync(cancellationToken);
+            var modelStatus = model.GetModelStatus();
 
             return Results.Ok(new
             {
                 backend = "ok",
                 database = "sqlite",
-                ollamaReachable = ollamaStatus.Reachable,
-                modelInstalled = ollamaStatus.ModelInstalled,
-                ollamaMessage = ollamaStatus.Message,
+                chatProvider = "LLamaSharp",
+                modelReachable = true,
+                modelInstalled = modelStatus.ModelInstalled,
+                modelMessage = modelStatus.Message,
                 speechProvider = TtsTelemetryRecord.ProviderName,
                 kokoroModelsInstalled = new
                 {

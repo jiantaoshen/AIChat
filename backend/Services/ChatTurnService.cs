@@ -1,7 +1,7 @@
-// This service defines the chat-turn boundary: per-conversation serialization -> server-owned history -> Ollama -> one atomic, idempotent persistence commit.
+// The chat-turn boundary owns conversation serialization, authoritative history, and atomic persistence.
 using AiAvatar.Backend.Models;
 using AiAvatar.Backend.Services.Concurrency;
-using AiAvatar.Backend.Services.Ollama;
+using AiAvatar.Backend.Services.LocalModel;
 using AiAvatar.Backend.Services.Persistence;
 using AiAvatar.Backend.Services.Speech;
 
@@ -40,7 +40,8 @@ public sealed class ChatTurnService(
             request.Message,
             cancellationToken);
 
-        var ollamaResult = await decisionGenerator.CreateDecisionAsync(
+        var modelResult = await decisionGenerator.CreateDecisionAsync(
+            request.ConversationId,
             context,
             cancellationToken);
 
@@ -48,8 +49,13 @@ public sealed class ChatTurnService(
             request.ConversationId,
             request.TurnId,
             request.Message,
-            ollamaResult,
+            modelResult,
             cancellationToken);
+
+        if (modelResult.PromptCacheTicket is Guid ticket)
+        {
+            decisionGenerator.ConfirmConversation(ticket, committed.ConversationId);
+        }
 
         return WithSpeechCapability(committed);
     }

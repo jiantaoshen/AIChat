@@ -6,7 +6,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Local Qwen AI Avatar",
   description:
-    "Text-driven local Qwen 4B avatar MVP using Next.js, shadcn/ui, Tailwind CSS, ASP.NET Core 10, and Ollama",
+    "Text-driven local Qwen 4B avatar with LLamaSharp, Kokoro, ASP.NET Core, and Next.js",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

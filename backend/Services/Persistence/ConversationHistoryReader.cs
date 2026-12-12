@@ -2,7 +2,7 @@
 using AiAvatar.Backend.Data;
 using AiAvatar.Backend.Errors;
 using AiAvatar.Backend.Models;
-using AiAvatar.Backend.Services.Ollama;
+using AiAvatar.Backend.Services.LocalModel;
 using Microsoft.EntityFrameworkCore;
 
 namespace AiAvatar.Backend.Services.Persistence;

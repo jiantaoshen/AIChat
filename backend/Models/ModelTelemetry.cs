@@ -1,4 +1,4 @@
-// This file defines lightweight Ollama timing and token metrics displayed by the frontend for local-model experiments.
+// Inference timing and token metrics displayed by the frontend.
 namespace AiAvatar.Backend.Models;
 
 public sealed record ModelTelemetry(

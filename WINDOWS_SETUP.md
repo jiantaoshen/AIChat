@@ -1,9 +1,4 @@
-<!-- This is the canonical Windows installation document. Keep shared prerequisites, versions, setup commands, startup, and verification here instead of copying them into other docs. -->
 # Windows 11 setup
-
-This file is the **single canonical Windows setup document** for the project.
-
-`README.md` should only link here for installation. `VOICE_TTS_SETUP_WINDOWS.md` contains TTS-specific operation and troubleshooting after installation; it does not duplicate the general setup sequence.
 
 ## Required software
 
@@ -12,7 +7,6 @@ Install:
 - Windows 11 x64
 - .NET 10 SDK x64
 - Node.js 24 or newer, including npm
-- Ollama
 - Git
 
 Verify from PowerShell:
@@ -21,15 +15,10 @@ Verify from PowerShell:
 dotnet --version
 node --version
 npm --version
-ollama --version
 git --version
 ```
 
-The pinned Qwen model used by the application is:
-
-```text
-qwen3:4b-instruct-2507-q4_K_M
-```
+The application uses Qwen3 4B Instruct 2507 in the Q4_K_M GGUF format.
 
 Kokoro model and voice settings are covered in [VOICE_TTS_SETUP_WINDOWS.md](VOICE_TTS_SETUP_WINDOWS.md).
 
@@ -37,96 +26,46 @@ Kokoro model and voice settings are covered in [VOICE_TTS_SETUP_WINDOWS.md](VOIC
 
 Run commands from the repository root.
 
-### 1. Install the Kokoro models
+### 1. Install the Qwen and Kokoro models
 
-Download the Kokoro models for Mandarin and English.
+Follow the [manual model download instructions](README.md#download-the-models). To use a GGUF you already have elsewhere, set `LLamaSharp__ModelPath` in the terminal that will start the backend.
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-kokoro.ps1
-```
-
-### 2. Install the application dependencies
+### 2. Install the frontend dependencies
 
 ```powershell
-.\SETUP_WINDOWS.cmd
+npm --prefix frontend ci
 ```
 
-The setup script:
-
-- validates the required .NET, Node/npm, and Ollama tools
-- starts Ollama when necessary
-- pulls the pinned Qwen model when it is missing
-- restores and builds the .NET backend
-- creates `frontend/.env.local` from the example when required
-- installs frontend dependencies from `frontend/package-lock.json` with `npm ci`
-- runs frontend type checking and linting
-
-The committed lockfile is authoritative for frontend dependency installation. `npm install` is only a fallback in development when the lockfile is absent; reproducible verification requires the lockfile.
+`dotnet run` restores the backend's NuGet packages on the first run. If you use a custom backend URL, configure `NEXT_PUBLIC_API_BASE_URL` using `frontend/.env.local.example`.
 
 ## Start
 
+Start the backend from the repository root.
+
 ```powershell
-.\RUN_WINDOWS.cmd
+cd backend
+dotnet run
 ```
 
-Local services:
+In a second terminal from the repository root, start the frontend.
 
-```text
-Frontend:   http://localhost:3000
-Backend:    http://localhost:5191
-Ollama:     http://localhost:11434
+```powershell
+cd frontend
+npm run dev
 ```
 
-Kokoro runs inside the backend and loads each speech model on its first use.
+LLamaSharp and Kokoro load their models on first use. Open [the frontend](http://localhost:3000) or check model status at [the backend health endpoint](http://localhost:5191/health).
 
 This build intentionally contains no microphone, Push-to-Talk, Whisper, or ASR input path.
 
 ## Verify
 
-Run the repository verification pipeline with:
+From the repository root, run the executable backend test project and the frontend's tests, type check, lint, and production build.
 
 ```powershell
-.\VERIFY_WINDOWS.cmd
+dotnet run --project tests/AiAvatar.Backend.Tests/AiAvatar.Backend.Tests.csproj -c Release
+npm --prefix frontend run check
 ```
-
-Verification performs:
-
-```text
-.NET restore
-.NET Release build
-npm ci from package-lock.json
-TypeScript typecheck
-ESLint
-Next.js production build
-```
-
-`package-lock.json` is required by the verification script so CI-style checks are reproducible instead of depending on an existing `node_modules` directory.
-
-## Manual recovery commands
-
-Use these only when diagnosing the normal root scripts.
-
-Backend:
-
-```powershell
-cd backend
-dotnet restore
-dotnet build -c Release
-dotnet run
-```
-
-Frontend in a second PowerShell window:
-
-```powershell
-cd frontend
-npm ci
-Copy-Item .env.local.example .env.local -ErrorAction SilentlyContinue
-npm run dev
-```
-
-If `frontend/.env.local` already exists, keep the existing file instead of overwriting local configuration.
-
-For model paths, voice configuration, and speech troubleshooting, see [VOICE_TTS_SETUP_WINDOWS.md](VOICE_TTS_SETUP_WINDOWS.md).
 
 ## Database
 
@@ -146,11 +85,44 @@ The database file itself is local runtime state and should not be committed.
 
 ## Troubleshooting
 
-### Ollama is not ready
+### The chat model is unavailable
 
-Open the Ollama Windows application, confirm `http://localhost:11434` is available, and rerun the setup or start script.
+Check the GGUF path in `LLamaSharp:ModelPath` and the backend logs. To use a model in another folder, set `LLamaSharp__ModelPath` before starting the backend.
 
-If the pinned Qwen model is missing, rerun `SETUP_WINDOWS.cmd`; it checks the local Ollama model list and pulls the model named above when required.
+### Historical raw inference benchmark
+
+The migration benchmark ran one cold and three warm requests per engine. The model was unloaded before the cold request. Windows could still cache the file. The benchmark used raw prompts to measure generation.
+
+The local comparison used LLamaSharp 0.30.0 and Ollama 0.40.22 on the Ryzen 5 4600G and GTX 1650 system. Both providers used CPU inference, a 4,096-token context, greedy sampling, and a 64-token output limit. The benchmark verified the GGUF SHA-256 `85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9`.
+
+| Metric | LLamaSharp | Ollama |
+| --- | ---: | ---: |
+| Cold model load | 2.38 s | 3.47 s |
+| Cold first text | 3.10 s | 3.95 s |
+| Median warm first text | 708 ms | 477 ms |
+| Median warm decode throughput | 11.59 tokens/s | 15.33 tokens/s |
+| Maximum sampled total GPU memory | 1,197 MiB | 1,157 MiB |
+
+Total GPU memory includes desktop activity and other processes. Both runs set GPU offload to zero.
+
+The full chat endpoint was also checked with an English reply followed by a Chinese reply in the same conversation. LLamaSharp returned both in 17.5 s and 14.5 s. Ollama reported 15.5 s and 4.3 s of inference. These two smoke-test turns include the avatar prompt and structured JSON output. Their output lengths differed, and the numbers are individual observations.
+
+### Four-turn dialogue and playback benchmark
+
+The comparison used the same Qwen GGUF on CPU with temperature 0, the avatar prompt and structured response, the normal SQLite chat path, and Kokoro. Each provider ran the same four user messages twice, in LLamaSharp–Ollama–Ollama–LLamaSharp order. Each run started with an unloaded chat model and fresh speech sessions. The four messages asked for encouragement after finishing a software project, one maintenance tip, the tip in Mandarin, and an example in Mandarin.
+
+First token means the first nonempty model output. Full reply ends when the browser has received and parsed the chat response. Playback starts when the project's audio controller reports a successful browser `Audio.play()` in the WebView2 test page. The first Mandarin reply includes first-use loading of Kokoro's Mandarin model.
+
+| Phase | Metric | LLamaSharp | Ollama |
+| --- | --- | ---: | ---: |
+| Cold, turn 1 | First token | 14.10 s | 12.53 s |
+| Cold, turn 1 | Full reply | 17.43 s | 16.98 s |
+| Cold, turn 1 | Playback starts | 20.89 s | 20.74 s |
+| Warm, turns 2–4 | First token | 0.84 s | 1.07 s |
+| Warm, turns 2–4 | Full reply | 5.27 s | 5.89 s |
+| Warm, turns 2–4 | Playback starts | 8.05 s | 8.77 s |
+
+These are medians of two cold and six warm turns per provider. The warm replies contained a median of 54 generated tokens with LLamaSharp and 58 with Ollama. Their audio lasted a median of 4.19 s and 4.91 s respectively, so playback latency reflects both the generated reply and the engine. The warm median from receiving the WAV to browser playback was about 14 ms for both providers.
 
 ### Frontend dependency state is inconsistent
 

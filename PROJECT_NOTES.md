@@ -20,7 +20,7 @@ ASP.NET Core / C#
 → server-authoritative TTS capability and synthesis policy
 → in-process Kokoro speech synthesis
 
-Next.js / React
+React / Vite
 → avatar rendering
 → dialogue UI
 → browser session lifecycle

@@ -1,7 +1,4 @@
 // This component renders the avatar scene, emotion sprite, restrained gesture animation, operational-state badge, and current assistant reply.
-"use client";
-
-import Image from "next/image";
 import { useEffect } from "react";
 import { Volume2Icon } from "lucide-react";
 import type { CSSProperties } from "react";
@@ -116,13 +113,10 @@ export function AvatarStage({
             className={`avatar-character-motion relative size-full origin-[50%_30%] will-change-transform ${motionClass}`}
             style={motionStyle}
           >
-            <Image
+            <img
               src={sprite}
               alt={`Anime avatar showing ${visibleState}`}
-              fill
-              priority
-              sizes="(max-width: 1279px) 100vw, 1280px"
-              className="object-contain object-top"
+              className="absolute inset-0 size-full object-contain object-top"
             />
           </div>
         </div>

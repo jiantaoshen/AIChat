@@ -1,6 +1,4 @@
 // This hook adapts React lifecycle to the deterministic chat transport controller. It never owns browser-visible chat state.
-"use client";
-
 import { useCallback, useEffect, useRef } from "react";
 import {
   ChatTurnTransportController,

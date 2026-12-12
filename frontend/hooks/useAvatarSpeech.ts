@@ -1,6 +1,4 @@
 // React adapter around deterministic speech and browser-audio controllers.
-"use client";
-
 import { useCallback, useEffect, useState } from "react";
 import {
   AudioPlaybackController,

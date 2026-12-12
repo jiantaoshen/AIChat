@@ -2,6 +2,10 @@
 
 ***************
 ## Dicisions
+### Migrating from Next.js to React + Vite
+Since this project won’t be published online, I’m going to migrate it from Next.js to React with Vite to simplify the architecture. We don’t need server-side rendering (SSR) or Next.js’s SEO features.
+
+**************
 ### TTS choice
 Hardware: GTX 1650 4GB + Ryzen 5 4600G + 32GB RAM
 
@@ -15,27 +19,27 @@ This project prioritizes low latency for the character’s spoken replies. On ou
 CosyVoice3’s ability to clone a voice from a reference recording, follow explicit emotion instructions, and synthesize speech in languages beyond Chinese and English falls outside the project’s current core requirements. We switched to Kokoro and removed CosyVoice3’s Python inference service and its dependencies to simplify deployment and reduce maintenance.
 
 ***************
-## Migrating from Ollama to LLamaSharp
+### Migrating from Ollama to LLamaSharp
 
-### Why this change?
+#### Why this change?
 
 Using LLamaSharp as a NuGet package instead of requiring a separate Ollama installation simplifies dependency management and makes the C# project easier to maintain.
 
-### What changed
+#### What changed
 
 AIChat still uses the same Qwen3 4B Q4_K_M GGUF model. Inference now runs inside the .NET backend through LLamaSharp.
 
-### What went wrong
+#### What went wrong
 
 The initial LLamaSharp implementation kept the model weights in memory but created a fresh inference context for every turn. It recomputed the system prompt and conversation history each time. Ollama reused the KV cache for the shared prompt prefix, which gave it a noticeably lower time to first token in follow-up turns.
 
-### How fixed
+#### How fixed
 
 LLamaSharp now reuses the exact token prefix from the last committed prompt in the same conversation. When older history falls out of the context window, only the matching prefix is retained. Switching conversations or canceling inference invalidates the cache.
 
 With the model already loaded, reusing **583 of 611 prompt tokens** reduced time to first token from **11.49 s to 0.77 s**.
 
-### Benchmark results
+#### Benchmark results
 
 Both providers ran the same four-turn conversation twice on CPU. The values below are medians. Playback was measured when the browser started playing the Kokoro audio.
 
@@ -46,7 +50,7 @@ Both providers ran the same four-turn conversation twice on CPU. The values belo
 | Follow-up turns | Full reply received | **5.27 s** | 5.89 s |
 | Follow-up turns | Playback started | **8.05 s** | 8.77 s |
 
-### Outcome
+#### Outcome
 
 Both providers delivered similar end-to-end responsiveness on the current hardware and playback flow. The main benefit of the migration is simpler deployment because normal startup no longer requires a separate Ollama service. Context reuse resolved the biggest latency regression in the initial LLamaSharp integration.
 *****************
@@ -124,7 +128,7 @@ The application controls **memory, validation, retries, timing, and speech behav
 | --- | --- |
 | AI model | Qwen GGUF + LLamaSharp |
 | Voice | KokoroSharp.CPU |
-| Frontend | Next.js + React + TypeScript |
+| Frontend | React + Vite + TypeScript |
 | Backend | ASP.NET Core + C# |
 | Memory | SQLite + EF Core |
 | Platform | Windows 11 |
@@ -138,7 +142,3 @@ Run the [backend tests and frontend checks](WINDOWS_SETUP.md#verify).
 - **[Windows Setup](WINDOWS_SETUP.md)** - installation, prerequisites, startup, and recovery
 - **[Voice & TTS Setup](VOICE_TTS_SETUP_WINDOWS.md)** - Kokoro configuration, troubleshooting, and RTF
 - **[Project Notes](PROJECT_NOTES.md)** - architecture, engineering decisions, and implementation details
-
-## Like the Project?
-
-If AI Avatar gives you ideas for your own local AI character, **star the repository** and follow the project as it evolves.

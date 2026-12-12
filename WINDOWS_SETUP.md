@@ -36,7 +36,7 @@ Follow the [manual model download instructions](README.md#download-the-models). 
 npm --prefix frontend ci
 ```
 
-`dotnet run` restores the backend's NuGet packages on the first run. If you use a custom backend URL, configure `NEXT_PUBLIC_API_BASE_URL` using `frontend/.env.local.example`.
+`dotnet run` restores the backend's NuGet packages on the first run. For a custom backend URL, use `frontend/.env.local.example` to set `VITE_API_BASE_URL` in `frontend/.env.local`. If you already set `NEXT_PUBLIC_API_BASE_URL` in an older checkout, rename the variable to `VITE_API_BASE_URL`.
 
 ## Start
 
@@ -55,6 +55,8 @@ npm run dev
 ```
 
 LLamaSharp and Kokoro load their models on first use. Open [the frontend](http://localhost:3000) or check model status at [the backend health endpoint](http://localhost:5191/health).
+
+`npm run build` in `frontend/` outputs the browser app to `frontend/dist/`. With the dev server stopped, run `npm run preview` in `frontend/` to verify that build on port 3000.
 
 This build intentionally contains no microphone, Push-to-Talk, Whisper, or ASR input path.
 

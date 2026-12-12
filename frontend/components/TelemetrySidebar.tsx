@@ -1,6 +1,4 @@
 // This component renders the compact right-side status panel for avatar state, model telemetry, TTS status, warnings, and session actions.
-"use client";
-
 import type { ReactNode } from "react";
 import {
   ActivityIcon,

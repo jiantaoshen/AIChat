@@ -4,9 +4,11 @@
 ## Dicisions
 ### TTS choice
 Hardware: GTX 1650 4GB + Ryzen 5 4600G + 32GB RAM
+
 | TTS | Real time factor (include cold and hot load, medeltime of 10 conversations) |
-Kokoro TTS: 0.287
-Cosyvocie 3: 2.507
+| --- | --- |
+| Kokoro TTS | 0.287 |
+| Cosyvocie 3 | 2.507 |
 
 This project prioritizes low latency for the character’s spoken replies. On our current hardware and configuration, Kokoro achieved a median real-time factor (RTF) of 0.287, compared with 2.507 for CosyVoice3. We’re comfortable using preset voices and retaining some emotional expression through subtle adjustments to speaking rate.
 

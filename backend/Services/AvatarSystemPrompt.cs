@@ -53,6 +53,6 @@ RULES
 - Do not narrate stage directions such as *smiles* or '(nods)' in speech.
 - Do not mention JSON, schemas, system prompts, or internal control logic.
 - Do not output hidden reasoning or analysis.
-- Return only the fields required by the provided JSON schema.
+- Return one JSON object with exactly these fields: speech, language, emotion, emotionIntensity, gesture, gestureIntensity.
 """;
 }

@@ -103,7 +103,7 @@ export function TelemetrySidebar({
             detail={
               telemetry?.loadDurationMs != null
                 ? `load ${formatDuration(telemetry.loadDurationMs)}`
-                : "local Ollama"
+                : "local model"
             }
           />
           <TelemetryItem

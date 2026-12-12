@@ -1,13 +1,39 @@
 using AiAvatar.Backend.Models;
 using AiAvatar.Backend.Services;
 using AiAvatar.Backend.Services.Concurrency;
-using AiAvatar.Backend.Services.Ollama;
+using AiAvatar.Backend.Services.LocalModel;
 using AiAvatar.Backend.Services.Persistence;
 
 namespace AiAvatar.Backend.Tests;
 
 public sealed class ChatTurnServiceConcurrencyTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NewConversation_ConfirmsPromptOnlyAfterSuccessfulCommit(bool failCommit)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var assignedConversationId = Guid.NewGuid();
+        var persistence = new InMemoryChatPersistence(assignedConversationId, failCommit);
+        var generator = new BlockingDecisionGenerator();
+        generator.ReleaseFirstCall();
+        var service = new ChatTurnService(generator, persistence, persistence, new ConversationTurnGate());
+        var request = new ChatRequest(null, Guid.NewGuid(), "hello");
+
+        if (failCommit)
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.ExecuteAsync(request, cancellationToken));
+            Assert.Null(generator.ConfirmedPrompt);
+        }
+        else
+        {
+            var response = await service.ExecuteAsync(request, cancellationToken);
+            Assert.Equal(assignedConversationId, response.ConversationId);
+            Assert.Equal((generator.FirstPromptTicket, assignedConversationId), generator.ConfirmedPrompt);
+        }
+    }
+
     [Fact]
     public async Task SameConversation_SecondTurnWaitsAndSeesFirstCommittedTurn()
     {
@@ -42,7 +68,7 @@ public sealed class ChatTurnServiceConcurrencyTests
 
         // Calling ExecuteAsync runs synchronously until its first incomplete await.
         // With the first conversation lease held, the second call must return a pending
-        // Task at the gate and therefore cannot reach either history loading or Ollama.
+        // Task at the gate and therefore cannot reach history loading or model inference.
         await secondExecuteReturned.Task.WaitAsync(cancellationToken);
         Assert.False(generator.SecondCallStarted.Task.IsCompleted);
         Assert.DoesNotContain(
@@ -71,6 +97,10 @@ public sealed class ChatTurnServiceConcurrencyTests
 
     private sealed class BlockingDecisionGenerator : IChatDecisionGenerator
     {
+        public (bool ModelInstalled, string Message) GetModelStatus() => (true, "ready");
+
+        public void InvalidateConversation(Guid conversationId) { }
+
         private readonly TaskCompletionSource<bool> _releaseFirst = new(
             TaskCreationOptions.RunContinuationsAsynchronously);
         private int _callCount;
@@ -81,7 +111,14 @@ public sealed class ChatTurnServiceConcurrencyTests
         public TaskCompletionSource<bool> SecondCallStarted { get; } = new(
             TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public Task<OllamaDecisionResult> CreateDecisionAsync(
+        public Guid FirstPromptTicket { get; } = Guid.NewGuid();
+        public (Guid Ticket, Guid ConversationId)? ConfirmedPrompt { get; private set; }
+
+        public void ConfirmConversation(Guid promptCacheTicket, Guid conversationId) =>
+            ConfirmedPrompt = (promptCacheTicket, conversationId);
+
+        public Task<ModelDecisionResult> CreateDecisionAsync(
+            Guid? conversationId,
             IReadOnlyList<ChatMessage> messages,
             CancellationToken cancellationToken)
         {
@@ -98,20 +135,20 @@ public sealed class ChatTurnServiceConcurrencyTests
 
         public void ReleaseFirstCall() => _releaseFirst.TrySetResult(true);
 
-        private async Task<OllamaDecisionResult> CompleteFirstAsync(
+        private async Task<ModelDecisionResult> CompleteFirstAsync(
             CancellationToken cancellationToken)
         {
             await _releaseFirst.Task.WaitAsync(cancellationToken);
-            return Result("first assistant");
+            return Result("first assistant") with { PromptCacheTicket = FirstPromptTicket };
         }
 
-        private static OllamaDecisionResult Result(string speech) =>
+        private static ModelDecisionResult Result(string speech) =>
             new(
                 new AvatarDecision(speech, "en", "neutral", 0.2, "none", 0),
                 new ModelTelemetry("test-model", 1, 0, 1, 1));
     }
 
-    private sealed class InMemoryChatPersistence(Guid conversationId) :
+    private sealed class InMemoryChatPersistence(Guid conversationId, bool failCommit = false) :
         IChatTurnRepository,
         IConversationHistoryReader
     {
@@ -156,20 +193,25 @@ public sealed class ChatTurnServiceConcurrencyTests
             Guid? requestedConversationId,
             Guid turnId,
             string userMessage,
-            OllamaDecisionResult ollamaResult,
+            ModelDecisionResult modelResult,
             CancellationToken cancellationToken)
         {
+            if (failCommit)
+            {
+                throw new InvalidOperationException("Forced commit failure.");
+            }
+
             lock (_sync)
             {
                 _history.Add(new ChatMessage("user", userMessage));
-                _history.Add(new ChatMessage("assistant", ollamaResult.Decision.Speech));
+                _history.Add(new ChatMessage("assistant", modelResult.Decision.Speech));
             }
 
             return Task.FromResult(new AvatarChatResponse(
                 conversationId,
                 Guid.NewGuid(),
-                ollamaResult.Decision,
-                ollamaResult.Telemetry));
+                modelResult.Decision,
+                modelResult.Telemetry));
         }
     }
 

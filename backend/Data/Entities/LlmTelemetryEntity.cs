@@ -1,4 +1,4 @@
-// This entity stores one Ollama/Qwen inference measurement for an assistant message.
+// Stores one inference measurement for an assistant message.
 namespace AiAvatar.Backend.Data.Entities;
 
 public sealed class LlmTelemetryEntity

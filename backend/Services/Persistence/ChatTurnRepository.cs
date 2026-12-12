@@ -50,7 +50,7 @@ public sealed class ChatTurnRepository(AvatarDbContext db) : IChatTurnRepository
         Guid? conversationId,
         Guid turnId,
         string userMessage,
-        OllamaDecisionResult ollamaResult,
+        ModelDecisionResult modelResult,
         CancellationToken cancellationToken)
     {
         var existing = await TryGetCompletedTurnAsync(
@@ -73,9 +73,9 @@ public sealed class ChatTurnRepository(AvatarDbContext db) : IChatTurnRepository
                 cancellationToken);
 
             var now = DateTime.UtcNow;
-            var decision = ollamaResult.Decision with
+            var decision = modelResult.Decision with
             {
-                Speech = ollamaResult.Decision.Speech.Trim(),
+                Speech = modelResult.Decision.Speech.Trim(),
             };
             var user = new MessageEntity
             {
@@ -104,11 +104,11 @@ public sealed class ChatTurnRepository(AvatarDbContext db) : IChatTurnRepository
             {
                 MessageId = assistant.Id,
                 Message = assistant,
-                Model = ollamaResult.Telemetry.Model,
-                TotalDurationMs = ollamaResult.Telemetry.TotalDurationMs,
-                LoadDurationMs = ollamaResult.Telemetry.LoadDurationMs,
-                PromptTokens = ollamaResult.Telemetry.PromptTokens,
-                OutputTokens = ollamaResult.Telemetry.OutputTokens,
+                Model = modelResult.Telemetry.Model,
+                TotalDurationMs = modelResult.Telemetry.TotalDurationMs,
+                LoadDurationMs = modelResult.Telemetry.LoadDurationMs,
+                PromptTokens = modelResult.Telemetry.PromptTokens,
+                OutputTokens = modelResult.Telemetry.OutputTokens,
                 CreatedAtUtc = now.AddTicks(1),
             };
 
@@ -123,7 +123,7 @@ public sealed class ChatTurnRepository(AvatarDbContext db) : IChatTurnRepository
                 conversation.Id,
                 assistant.Id,
                 decision,
-                ollamaResult.Telemetry);
+                modelResult.Telemetry);
         }
         catch (DbUpdateException)
         {

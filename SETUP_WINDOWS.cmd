@@ -1,5 +1,5 @@
 @echo off
-REM Set up .NET, Node, Ollama/Qwen, and the frontend/backend dependencies.
+REM Set up the .NET and Node project dependencies.
 setlocal
 
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\setup.ps1"

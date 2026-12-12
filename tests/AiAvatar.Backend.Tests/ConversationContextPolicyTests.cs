@@ -1,7 +1,7 @@
 using AiAvatar.Backend.Models;
 using AiAvatar.Backend.Options;
 using AiAvatar.Backend.Services;
-using AiAvatar.Backend.Services.Ollama;
+using AiAvatar.Backend.Services.LocalModel;
 
 namespace AiAvatar.Backend.Tests;
 
@@ -47,9 +47,8 @@ public sealed class ConversationContextPolicyTests
 
     private static ConversationContextPolicy CreatePolicy() =>
         new(
-            Microsoft.Extensions.Options.Options.Create(new OllamaOptions
+            Microsoft.Extensions.Options.Options.Create(new ChatModelOptions
             {
-                Model = "test-model",
                 ContextLength = 4096,
                 MaxOutputTokens = 280,
                 ContextSafetyReserveTokens = 128,

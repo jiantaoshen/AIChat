@@ -17,6 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\backend\AiAvatar.Backend.csproj" />
   </ItemGroup>
 </Project>

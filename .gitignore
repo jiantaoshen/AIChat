@@ -61,6 +61,7 @@ htmlcov/
 # Local speech assets
 # -----------------------------------------------------------------------------
 tools/kokoro/models/
+tools/llm/models/
 # Legacy local models, environments, and private recordings from earlier installs.
 tools/cosyvoice/
 

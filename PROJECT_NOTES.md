@@ -33,14 +33,15 @@ Next.js / React
 
 - SQLite is the authoritative source of persisted conversation history and assistant speech source data.
 - The frontend sends references and intent (`conversationId`, stable `turnId`, current message, or assistant `messageId`); it does not supply authoritative conversation history or TTS text/emotion/language policy inputs.
-- The backend owns model-context construction. The current user message is kept intact, and persisted history is added only as recent contiguous complete turns while the conservative estimated prompt plus reserved output remains within the configured Ollama context window.
-- `ConversationContextPolicy` owns the deterministic context budget; `ConversationHistoryReader` owns complete-turn selection; `OllamaRequestFactory` serializes the already-selected model context and does not truncate it again.
+- The backend owns model-context construction. The current user message is kept intact, and persisted history is added as recent contiguous complete turns within the configured context window and output reserve.
+- `ConversationContextPolicy` owns the deterministic context budget. `ConversationHistoryReader` selects complete turns. The configured chat provider consumes the selected model context.
+- LLamaSharp retains one in-memory KV context. It reuses only the exact token prefix of the latest committed prompt for the same conversation. It builds each prompt from SQLite-selected history and clears or trims the native context before inference.
 - A completed chat turn is persisted atomically. Retrying the same logical operation reuses its `turnId` and must not duplicate the turn.
 - Different turns for the same conversation are serialized by the backend so a later turn cannot generate from history that excludes an earlier in-flight turn. Different conversations remain independent.
 - Reset creates a new browser session lifecycle; stale LLM, TTS, timer, or audio callbacks from an older session/generation cannot update the new one.
 - Text generation is single-flight per browser session. A new accepted text send may interrupt TTS, but it must not preempt an active LLM turn.
 - Backend `TtsSpeechPolicy` is the single authority for speech-language capability. The frontend consumes `speechCapability`; `/api/speech` independently revalidates the persisted assistant language before synthesis.
-- `backend/appsettings.json` holds the default runtime configuration for Ollama and Kokoro. Windows setup and launcher scripts read that configuration.
+- `backend/appsettings.json` holds the LLamaSharp and Kokoro configuration.
 - TTS is an enhancement layer. Text remains successful when speech is unsupported, synthesis fails, or the local speech dependency is unavailable.
 - Deterministic policy, parser, transaction/idempotency, concurrency, context-budget, and async lifecycle behavior must have automated regression coverage before additional feature work expands those paths.
 
@@ -104,17 +105,17 @@ backend/Services/Persistence/SpeechRepository.cs
 backend/Services/Persistence/ConversationTitlePolicy.cs
 → deterministic conversation-title formatting policy
 
-backend/Services/Ollama/ConversationContextPolicy.cs
+backend/Services/LocalModel/ConversationContextPolicy.cs
 → deterministic conservative context-budget calculation and message-cost estimation
 
-backend/Services/Ollama/OllamaRequestFactory.cs
-→ serialization of system prompt + already-selected model messages into the Ollama request payload only
+backend/Services/AvatarDecisionOutput.cs
+→ shared avatar JSON parsing, semantic validation, and motion policy
 
-backend/Services/Ollama/OllamaResponseParser.cs
-→ Ollama envelope + avatar JSON + telemetry parsing
+backend/Services/LocalModel/LLamaSharpChatDecisionGenerator.cs
+→ in-process GGUF inference, chat templating, and constrained JSON generation
 
-backend/Services/Ollama/OllamaClient.cs
-→ Ollama HTTP transport/status only
+backend/Services/LocalModel/ConversationPromptCache.cs
+→ commit-bound conversation ownership and exact token-prefix matching for the single KV context
 
 backend/Services/Speech/TtsSpeechPolicy.cs
 → canonical supported-language capability + bounded TTS semantic policy

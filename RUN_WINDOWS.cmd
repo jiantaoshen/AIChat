@@ -1,5 +1,5 @@
 @echo off
-REM Launch Ollama, the .NET 10 backend with Kokoro, the Next.js frontend, and the browser.
+REM Launch the .NET 10 backend with LLamaSharp and Kokoro, the Next.js frontend, and the browser.
 setlocal
 
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\run-dev.ps1"

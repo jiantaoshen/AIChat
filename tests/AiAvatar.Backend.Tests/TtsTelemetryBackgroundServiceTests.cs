@@ -29,9 +29,7 @@ public sealed class TtsTelemetryBackgroundServiceTests
             var telemetry = new TtsTelemetryRecord(
                 SynthesisDurationMs: 25,
                 Model: "test-tts",
-                VoiceSource: "reference.wav",
-                UsedCuda: false,
-                UsedFp16: false);
+                VoiceSource: "af_heart");
 
             Assert.True(queue.TryRecord(Guid.NewGuid(), telemetry));
             Assert.True(queue.TryRecord(Guid.NewGuid(), telemetry));

@@ -1,4 +1,4 @@
-// This file defines frontend types shared by the local Qwen chat UI, SQLite-backed conversation flow, avatar renderer, CosyVoice3 TTS pipeline, and inference telemetry panel.
+// Frontend types for chat, conversation history, avatar rendering, audio playback, and telemetry.
 export type Emotion =
   | "neutral"
   | "happy"

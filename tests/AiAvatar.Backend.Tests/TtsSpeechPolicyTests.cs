@@ -1,4 +1,3 @@
-using AiAvatar.Backend.Models;
 using AiAvatar.Backend.Services.Speech;
 
 namespace AiAvatar.Backend.Tests;
@@ -12,45 +11,27 @@ public sealed class TtsSpeechPolicyTests
     [InlineData("angry", 1.04)]
     [InlineData("surprised", 1.07)]
     [InlineData("confused", 0.96)]
-    public void CreatePayload_MapsEmotionToDeterministicBoundedSpeed(
+    public void GetSpeed_MapsEmotionToDeterministicBoundedSpeed(
         string emotion,
         double expectedSpeed)
     {
-        var input = new SpeechSynthesisInput(
-            "  hello  ",
-            "en",
-            emotion,
-            1.0);
-
-        var payload = TtsSpeechPolicy.CreatePayload(input);
-
-        Assert.Equal("hello", payload.Text);
-        Assert.InRange(Math.Abs(payload.Speed - expectedSpeed), 0, 1e-10);
-        Assert.InRange(payload.Speed, 0.88, 1.12);
-        Assert.False(payload.Instruction.Contains("<|endofprompt|>", StringComparison.Ordinal));
+        var speed = TtsSpeechPolicy.GetSpeed(emotion, 1.0);
+        Assert.Equal(expectedSpeed, speed, precision: 10);
+        Assert.InRange(speed, 0.88, 1.12);
     }
 
     [Fact]
-    public void CreatePayload_UnknownEmotionFallsBackToNeutral()
+    public void GetSpeed_UnknownEmotionFallsBackToNeutral()
     {
-        var input = new SpeechSynthesisInput(
-            "hello",
-            "en",
-            "ecstatic",
-            double.PositiveInfinity);
-
-        var payload = TtsSpeechPolicy.CreatePayload(input);
-
-        Assert.Equal(1.0, payload.Speed);
-        Assert.True(payload.Instruction.Contains("calm, natural, clear", StringComparison.Ordinal));
+        Assert.Equal(1.0, TtsSpeechPolicy.GetSpeed("ecstatic", double.PositiveInfinity));
     }
 
     [Theory]
     [InlineData("zh")]
+    [InlineData("zh-CN")]
     [InlineData("en")]
     [InlineData("EN-us")]
-    [InlineData("ja_JP")]
-    [InlineData("ru")]
+    [InlineData(" EN_us ")]
     public void IsSupportedLanguage_AcceptsBackendOwnedSupportedLanguages(string value)
     {
         Assert.True(TtsSpeechPolicy.IsSupportedLanguage(value));
@@ -61,6 +42,8 @@ public sealed class TtsSpeechPolicyTests
     [InlineData("sv")]
     [InlineData("sv-SE")]
     [InlineData("und")]
+    [InlineData("ja_JP")]
+    [InlineData("ru")]
     public void IsSupportedLanguage_RejectsUnsupportedLanguages(string value)
     {
         Assert.False(TtsSpeechPolicy.IsSupportedLanguage(value));

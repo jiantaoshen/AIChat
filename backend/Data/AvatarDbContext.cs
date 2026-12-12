@@ -102,13 +102,17 @@ public sealed class AvatarDbContext(DbContextOptions<AvatarDbContext> options)
             entity.Property(item => item.VoiceSource)
                 .HasMaxLength(200);
 
-            entity.HasIndex(item => item.MessageId)
+            entity.Property(item => item.Provider)
+                .HasMaxLength(16)
+                .IsRequired();
+
+            entity.HasIndex(item => new { item.MessageId, item.Provider })
                 .IsUnique();
 
             entity
                 .HasOne(item => item.Message)
-                .WithOne(message => message.TtsTelemetry)
-                .HasForeignKey<TtsTelemetryEntity>(item => item.MessageId)
+                .WithMany(message => message.TtsTelemetry)
+                .HasForeignKey(item => item.MessageId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

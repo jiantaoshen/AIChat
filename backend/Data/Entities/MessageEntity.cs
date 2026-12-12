@@ -29,5 +29,5 @@ public sealed class MessageEntity
 
     public LlmTelemetryEntity? LlmTelemetry { get; set; }
 
-    public TtsTelemetryEntity? TtsTelemetry { get; set; }
+    public ICollection<TtsTelemetryEntity> TtsTelemetry { get; set; } = [];
 }

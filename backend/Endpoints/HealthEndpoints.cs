@@ -1,5 +1,5 @@
-// This endpoint group reports whether the backend, SQLite integration, Ollama model, and CosyVoice service are ready for local use.
-using AiAvatar.Backend.Services;
+// Reports backend status, Ollama status, and which Kokoro models are installed.
+using AiAvatar.Backend.Models;
 using AiAvatar.Backend.Services.Ollama;
 using AiAvatar.Backend.Services.Speech;
 
@@ -11,16 +11,10 @@ public static class HealthEndpoints
     {
         endpoints.MapGet("/health", async (
             OllamaClient ollama,
-            CosyVoiceClient cosyVoice,
+            ISpeechSynthesizer speech,
             CancellationToken cancellationToken) =>
         {
-            var ollamaStatusTask = ollama.GetStatusAsync(cancellationToken);
-            var cosyVoiceReadyTask = cosyVoice.IsReadyAsync(cancellationToken);
-
-            await Task.WhenAll(ollamaStatusTask, cosyVoiceReadyTask);
-
-            var ollamaStatus = await ollamaStatusTask;
-            var cosyVoiceReady = await cosyVoiceReadyTask;
+            var ollamaStatus = await ollama.GetStatusAsync(cancellationToken);
 
             return Results.Ok(new
             {
@@ -29,7 +23,12 @@ public static class HealthEndpoints
                 ollamaReachable = ollamaStatus.Reachable,
                 modelInstalled = ollamaStatus.ModelInstalled,
                 ollamaMessage = ollamaStatus.Message,
-                cosyVoiceReady,
+                speechProvider = TtsTelemetryRecord.ProviderName,
+                kokoroModelsInstalled = new
+                {
+                    zh = speech.IsModelInstalled("zh"),
+                    en = speech.IsModelInstalled("en"),
+                },
             });
         });
 

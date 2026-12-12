@@ -1,4 +1,4 @@
-// This file wraps browser calls to the local ASP.NET Core backend for Qwen chat and CosyVoice3 avatar speech, and converts failed HTTP responses into readable UI errors.
+// Wraps browser calls to the backend for Qwen chat and Kokoro speech, with readable HTTP errors.
 import type {
   AvatarChatResponse,
   ChatRequest,

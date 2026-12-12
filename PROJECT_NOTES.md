@@ -18,7 +18,7 @@ ASP.NET Core / C#
 → chat-turn orchestration, serialization, idempotency, and atomic persistence
 → motion policy
 → server-authoritative TTS capability and synthesis policy
-→ CosyVoice service identity/configuration validation and orchestration
+→ in-process Kokoro speech synthesis
 
 Next.js / React
 → avatar rendering
@@ -40,10 +40,9 @@ Next.js / React
 - Reset creates a new browser session lifecycle; stale LLM, TTS, timer, or audio callbacks from an older session/generation cannot update the new one.
 - Text generation is single-flight per browser session. A new accepted text send may interrupt TTS, but it must not preempt an active LLM turn.
 - Backend `TtsSpeechPolicy` is the single authority for speech-language capability. The frontend consumes `speechCapability`; `/api/speech` independently revalidates the persisted assistant language before synthesis.
-- Reusing an existing CosyVoice listener requires a compatible `/health` contract (service identity, contract version, readiness, model, and configured voice source). An open TCP port alone is never sufficient evidence of compatibility.
-- `backend/appsettings.json` is the committed canonical runtime configuration source for Ollama and CosyVoice defaults. Windows launcher scripts consume that configuration rather than duplicating model/host/port/voice defaults.
+- `backend/appsettings.json` holds the default runtime configuration for Ollama and Kokoro. Windows setup and launcher scripts read that configuration.
 - TTS is an enhancement layer. Text remains successful when speech is unsupported, synthesis fails, or the local speech dependency is unavailable.
-- Deterministic policy, parser, transaction/idempotency, concurrency, context-budget, service-discovery, and async lifecycle behavior must have automated regression coverage before additional feature work expands those paths.
+- Deterministic policy, parser, transaction/idempotency, concurrency, context-budget, and async lifecycle behavior must have automated regression coverage before additional feature work expands those paths.
 
 ## Code ownership
 
@@ -121,28 +120,19 @@ backend/Services/Speech/TtsSpeechPolicy.cs
 → canonical supported-language capability + bounded TTS semantic policy
 
 backend/Services/Speech/SpeechSynthesisService.cs
-→ server-authoritative speech orchestration from persisted assistant data; revalidates capability before CosyVoice
+→ validates persisted speech inputs, invokes synthesis, and records synthesis time and WAV-based RTF
 
-backend/Services/Speech/CosyVoiceServiceHealthPolicy.cs
-→ CosyVoice /health identity/config compatibility checks
-
-backend/Services/Speech/CosyVoiceServerHostedService.cs
-→ local CosyVoice process discovery/startup orchestration; never treats an open port as sufficient identity
-
-backend/Services/Speech/CosyVoiceClient.cs
-→ CosyVoice HTTP transport plus dependency health/identity validation before synthesis
+backend/Services/Speech/KokoroSpeechSynthesizer.cs
+→ in-process KokoroSharp inference, cached ONNX sessions, and WAV encoding
 
 scripts/project-config.ps1
 → reads canonical committed runtime defaults from backend/appsettings.json for launcher scripts
 
-scripts/run-cosyvoice.ps1
-→ manual CosyVoice launch implementation using canonical project configuration
-
-RUN_COSYVOICE_WINDOWS.cmd
-→ thin Windows wrapper that delegates to scripts/run-cosyvoice.ps1
+scripts/setup-kokoro.ps1
+→ downloads the Kokoro models to the configured project paths
 
 tests/AiAvatar.Backend.Tests/*
-→ backend policy/parser + real SQLite atomicity/idempotency/context/concurrency/TTS/service-discovery regression tests
+→ backend policy/parser + real SQLite atomicity/idempotency/context/concurrency/TTS regression tests
 
 frontend/tests/*
 → frontend single-flight/reset/retry/reducer/speech-lifecycle/stale-callback regression tests

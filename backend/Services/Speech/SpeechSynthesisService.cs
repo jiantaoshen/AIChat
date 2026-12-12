@@ -1,5 +1,5 @@
 // This service owns one speech operation: load authoritative assistant semantics,
-// validate them, call CosyVoice, then publish best-effort telemetry out of band.
+// validate them, synthesize speech, then publish best-effort telemetry out of band.
 using AiAvatar.Backend.Errors;
 using AiAvatar.Backend.Models;
 using AiAvatar.Backend.Options;
@@ -10,14 +10,12 @@ using Microsoft.Extensions.Options;
 namespace AiAvatar.Backend.Services.Speech;
 
 public sealed class SpeechSynthesisService(
-    CosyVoiceClient cosyVoice,
+    ISpeechSynthesizer synthesizer,
     ISpeechRepository speechRepository,
     ITtsTelemetrySink telemetrySink,
-    IOptions<CosyVoiceOptions> cosyVoiceOptions,
+    IOptions<KokoroOptions> kokoroOptions,
     ILogger<SpeechSynthesisService> logger)
 {
-    private readonly CosyVoiceOptions _options = cosyVoiceOptions.Value;
-
     public async Task<SpeechSynthesisResult> SynthesizeAsync(
         Guid messageId,
         CancellationToken cancellationToken)
@@ -32,10 +30,13 @@ public sealed class SpeechSynthesisService(
                 $"Assistant message '{messageId}' was not found in the local database.");
         }
 
-        var input = BuildValidatedInput(source);
-        var result = await cosyVoice.SynthesizeAsync(input, cancellationToken);
-
+        var input = BuildValidatedInput(source, kokoroOptions.Value.MaxTextCharacters);
+        var result = await synthesizer.SynthesizeAsync(input, cancellationToken);
         var telemetry = TtsTelemetryRecord.FromResult(result);
+        logger.LogInformation(
+            "TTS {Provider} model={Model} voice={Voice} language={Language} message={MessageId} synthesisMs={DurationMs} audioMs={AudioMs} rtf={RTF:F3}",
+            TtsTelemetryRecord.ProviderName, telemetry.Model, telemetry.VoiceSource, input.Language, messageId,
+            telemetry.SynthesisDurationMs, telemetry.AudioDurationMs, telemetry.RealTimeFactor);
         if (!telemetrySink.TryRecord(messageId, telemetry))
         {
             logger.LogWarning(
@@ -46,7 +47,8 @@ public sealed class SpeechSynthesisService(
         return result;
     }
 
-    private SpeechSynthesisInput BuildValidatedInput(AssistantSpeechSource source)
+    private static SpeechSynthesisInput BuildValidatedInput(
+        AssistantSpeechSource source, int maxTextCharacters)
     {
         if (string.IsNullOrWhiteSpace(source.Text))
         {
@@ -54,17 +56,16 @@ public sealed class SpeechSynthesisService(
                 "The persisted assistant message has no speech text to synthesize.");
         }
 
-        if (source.Text.Length > _options.MaxTextCharacters)
+        if (source.Text.Length > maxTextCharacters)
         {
             throw new SpeechSynthesisRejectedException(
-                $"The persisted assistant message exceeds the configured {_options.MaxTextCharacters} character TTS limit.");
+                $"The persisted assistant message exceeds the configured {maxTextCharacters} character TTS limit.");
         }
 
-        var language = TtsSpeechPolicy.NormalizeLanguageCode(source.Language);
-        if (!TtsSpeechPolicy.IsSupportedLanguage(language))
+        if (!TtsSpeechPolicy.IsSupportedLanguage(source.Language))
         {
             throw new SpeechSynthesisRejectedException(
-                "The persisted assistant message language is not supported by the backend TTS policy.");
+                "The persisted assistant message language is not supported for speech.");
         }
 
         if (!TtsSpeechPolicy.IsSupportedEmotion(source.Emotion))
@@ -84,8 +85,8 @@ public sealed class SpeechSynthesisService(
         }
 
         return new SpeechSynthesisInput(
-            source.Text,
-            language,
+            source.Text.Trim(),
+            TtsSpeechPolicy.NormalizeLanguageCode(source.Language),
             source.Emotion!,
             source.EmotionIntensity.Value);
     }

@@ -1,12 +1,10 @@
-using System.Net;
-using System.Text;
-using System.Text.Json;
 using AiAvatar.Backend.Errors;
 using AiAvatar.Backend.Models;
 using AiAvatar.Backend.Options;
 using AiAvatar.Backend.Services.Persistence;
 using AiAvatar.Backend.Services.Speech;
 using Microsoft.Extensions.Logging.Abstractions;
+using NAudio.Wave;
 
 namespace AiAvatar.Backend.Tests;
 
@@ -15,179 +13,101 @@ public sealed class SpeechSynthesisServiceTests
     [Fact]
     public void SpeechSynthesisRequest_ContainsOnlyPersistedMessageId()
     {
-        var properties = typeof(SpeechSynthesisRequest).GetProperties();
-
-        var property = Assert.Single(properties);
+        var property = Assert.Single(typeof(SpeechSynthesisRequest).GetProperties());
         Assert.Equal(nameof(SpeechSynthesisRequest.MessageId), property.Name);
         Assert.Equal(typeof(Guid), property.PropertyType);
     }
 
     [Fact]
-    public async Task SynthesizeAsync_UsesPersistedAssistantSemanticsAndQueuesTelemetry()
+    public async Task SynthesizeAsync_UsesPersistedAssistantSemanticsAndQueuesWavTelemetry()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var messageId = Guid.NewGuid();
-        var repository = new FakeSpeechRepository(
-            new AssistantSpeechSource(
-                "persisted authoritative speech",
-                "en",
-                "sad",
-                1.0));
+        var repository = new FakeSpeechRepository(new("  persisted speech  ", " EN_us ", "sad", 1.0));
         var telemetrySink = new CapturingTelemetrySink();
-        var handler = new CapturingCosyVoiceHandler();
-        using var httpClient = new HttpClient(handler)
+        using var wavStream = new MemoryStream();
+        using (var wav = new WaveFileWriter(wavStream, new WaveFormat(24000, 16, 1)))
         {
-            BaseAddress = new Uri("http://127.0.0.1:8188"),
-        };
-        var options = CreateOptions();
-        var cosyVoice = new CosyVoiceClient(
-            httpClient,
-            options,
-            NullLogger<CosyVoiceClient>.Instance);
-        var service = new SpeechSynthesisService(
-            cosyVoice,
-            repository,
-            telemetrySink,
-            options,
-            NullLogger<SpeechSynthesisService>.Instance);
+            wav.Write(new byte[48000], 0, 48000);
+        }
+
+        var audio = wavStream.ToArray();
+        var synthesizer = new CapturingSynthesizer(audio);
+        var service = CreateService(synthesizer, repository, telemetrySink);
 
         var result = await service.SynthesizeAsync(messageId, cancellationToken);
 
-        Assert.Equal(new byte[] { 1, 2, 3 }, result.Audio);
-        Assert.NotNull(handler.CapturedPayload);
-        Assert.Equal("persisted authoritative speech", handler.CapturedPayload.Text);
-        Assert.InRange(Math.Abs(handler.CapturedPayload.Speed - 0.91), 0, 1e-10);
+        Assert.Equal(audio, result.Audio);
+        Assert.Equal(new SpeechSynthesisInput("persisted speech", "en", "sad", 1.0), synthesizer.Input);
         Assert.Equal(messageId, telemetrySink.MessageId);
         Assert.NotNull(telemetrySink.Telemetry);
-        Assert.Equal(result.Model, telemetrySink.Telemetry.Model);
-        Assert.Equal(result.SynthesisDurationMs, telemetrySink.Telemetry.SynthesisDurationMs);
+        Assert.Equal("af_heart", telemetrySink.Telemetry.VoiceSource);
+        Assert.Equal(250, telemetrySink.Telemetry.SynthesisDurationMs);
+        Assert.Equal(1000, telemetrySink.Telemetry.AudioDurationMs);
+        Assert.Equal(0.25, telemetrySink.Telemetry.RealTimeFactor);
         Assert.Equal(0, repository.TelemetrySaveCalls);
     }
 
     [Fact]
-    public async Task SynthesizeAsync_ReturnsSuccessfulAudioWhenTelemetryQueueCannotAcceptRecord()
+    public async Task SynthesizeAsync_ReturnsAudioWhenTelemetryQueueCannotAcceptRecord()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var messageId = Guid.NewGuid();
-        var repository = new FakeSpeechRepository(
-            new AssistantSpeechSource(
-                "audio must win over observability",
-                "en",
-                "neutral",
-                0.2));
+        var repository = new FakeSpeechRepository(new("hello", "en", "neutral", 0.2));
         var telemetrySink = new CapturingTelemetrySink(accept: false);
-        var handler = new CapturingCosyVoiceHandler();
-        using var httpClient = new HttpClient(handler)
-        {
-            BaseAddress = new Uri("http://127.0.0.1:8188"),
-        };
-        var options = CreateOptions();
-        var cosyVoice = new CosyVoiceClient(
-            httpClient,
-            options,
-            NullLogger<CosyVoiceClient>.Instance);
-        var service = new SpeechSynthesisService(
-            cosyVoice,
-            repository,
-            telemetrySink,
-            options,
-            NullLogger<SpeechSynthesisService>.Instance);
+        var synthesizer = new CapturingSynthesizer([1, 2, 3]);
+        var service = CreateService(synthesizer, repository, telemetrySink);
 
-        var result = await service.SynthesizeAsync(messageId, cancellationToken);
+        var result = await service.SynthesizeAsync(Guid.NewGuid(), cancellationToken);
 
         Assert.Equal(new byte[] { 1, 2, 3 }, result.Audio);
-        Assert.Equal(1, handler.SynthesizeCalls);
+        Assert.NotNull(synthesizer.Input);
         Assert.Equal(1, telemetrySink.RecordCalls);
+        Assert.Null(telemetrySink.Telemetry?.RealTimeFactor);
         Assert.Equal(0, repository.TelemetrySaveCalls);
     }
 
-    [Fact]
-    public async Task SynthesizeAsync_RejectsPersistedUnsupportedLanguageBeforeCosyVoiceCall()
+    [Theory]
+    [InlineData("ja-JP", "hello", "language")]
+    [InlineData("sv", "hello", "language")]
+    [InlineData("en", "123456", "character")]
+    public async Task SynthesizeAsync_RejectsInvalidPersistedSourceBeforeInference(
+        string language, string text, string expectedMessage)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var messageId = Guid.NewGuid();
-        var repository = new FakeSpeechRepository(
-            new AssistantSpeechSource(
-                "det här ska förbli text",
-                "sv",
-                "neutral",
-                0.2));
+        var repository = new FakeSpeechRepository(new(text, language, "neutral", 0.2));
         var telemetrySink = new CapturingTelemetrySink();
-        var handler = new CapturingCosyVoiceHandler();
-        using var httpClient = new HttpClient(handler)
-        {
-            BaseAddress = new Uri("http://127.0.0.1:8188"),
-        };
-        var options = CreateOptions();
-        var cosyVoice = new CosyVoiceClient(
-            httpClient,
-            options,
-            NullLogger<CosyVoiceClient>.Instance);
-        var service = new SpeechSynthesisService(
-            cosyVoice,
-            repository,
-            telemetrySink,
-            options,
-            NullLogger<SpeechSynthesisService>.Instance);
+        var synthesizer = new CapturingSynthesizer([]);
+        var service = CreateService(synthesizer, repository, telemetrySink, maxTextCharacters: 5);
 
         var exception = await Assert.ThrowsAsync<SpeechSynthesisRejectedException>(
-            () => service.SynthesizeAsync(messageId, cancellationToken));
+            () => service.SynthesizeAsync(Guid.NewGuid(), cancellationToken));
 
-        Assert.Contains("language", exception.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(0, handler.SynthesizeCalls);
+        Assert.Contains(expectedMessage, exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(synthesizer.Input);
         Assert.Equal(0, telemetrySink.RecordCalls);
         Assert.Equal(0, repository.TelemetrySaveCalls);
     }
 
-    private static Microsoft.Extensions.Options.IOptions<CosyVoiceOptions> CreateOptions() =>
-        Microsoft.Extensions.Options.Options.Create(
-            new CosyVoiceOptions
-            {
-                Enabled = true,
-                ModelPath = "test-model",
-                StartupTimeoutSeconds = 10,
-                SynthesisTimeoutSeconds = 15,
-                MaxTextCharacters = 800,
-            });
+    private static SpeechSynthesisService CreateService(
+        ISpeechSynthesizer synthesizer,
+        ISpeechRepository repository,
+        ITtsTelemetrySink telemetrySink,
+        int maxTextCharacters = 800) =>
+        new(synthesizer, repository, telemetrySink,
+            Microsoft.Extensions.Options.Options.Create(new KokoroOptions { MaxTextCharacters = maxTextCharacters }),
+            NullLogger<SpeechSynthesisService>.Instance);
 
-    private sealed class CapturingCosyVoiceHandler : HttpMessageHandler
+    private sealed class CapturingSynthesizer(byte[] audio) : ISpeechSynthesizer
     {
-        public CosyVoiceSynthesisPayload? CapturedPayload { get; private set; }
+        public SpeechSynthesisInput? Input { get; private set; }
 
-        public int SynthesizeCalls { get; private set; }
+        public bool IsModelInstalled(string language) => true;
 
-        protected override async Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken)
+        public Task<SpeechSynthesisResult> SynthesizeAsync(
+            SpeechSynthesisInput input, CancellationToken cancellationToken)
         {
-            if (request.RequestUri?.AbsolutePath == "/health")
-            {
-                return new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = new StringContent(
-                        $$"""
-                        {"service":"{{CosyVoiceServiceHealthPolicy.ServiceId}}","contractVersion":{{CosyVoiceServiceHealthPolicy.ContractVersion}},"ready":true,"model":"test-model","voiceSource":"test.wav","cudaAvailable":false,"lowVramMode":true}
-                        """,
-                        Encoding.UTF8,
-                        "application/json"),
-                };
-            }
-
-            if (request.RequestUri?.AbsolutePath == "/synthesize")
-            {
-                SynthesizeCalls += 1;
-                var json = await request.Content!.ReadAsStringAsync(cancellationToken);
-                CapturedPayload = JsonSerializer.Deserialize<CosyVoiceSynthesisPayload>(
-                    json,
-                    new JsonSerializerOptions(JsonSerializerDefaults.Web));
-
-                return new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = new ByteArrayContent([1, 2, 3]),
-                };
-            }
-
-            return new HttpResponseMessage(HttpStatusCode.NotFound);
+            Input = input;
+            return Task.FromResult(new SpeechSynthesisResult(audio, 250, "kokoro", "af_heart"));
         }
     }
 
@@ -196,27 +116,21 @@ public sealed class SpeechSynthesisServiceTests
         public int TelemetrySaveCalls { get; private set; }
 
         public Task<AssistantSpeechSource?> GetAssistantSpeechSourceAsync(
-            Guid messageId,
-            CancellationToken cancellationToken) =>
+            Guid messageId, CancellationToken cancellationToken) =>
             Task.FromResult<AssistantSpeechSource?>(source);
 
         public Task SaveTtsTelemetryAsync(
-            Guid messageId,
-            TtsTelemetryRecord telemetry,
-            CancellationToken cancellationToken)
+            Guid messageId, TtsTelemetryRecord telemetry, CancellationToken cancellationToken)
         {
             TelemetrySaveCalls += 1;
-            throw new InvalidOperationException(
-                "Request-path speech synthesis must not write telemetry directly.");
+            throw new InvalidOperationException("Request-path speech synthesis must not write telemetry directly.");
         }
     }
 
     private sealed class CapturingTelemetrySink(bool accept = true) : ITtsTelemetrySink
     {
         public int RecordCalls { get; private set; }
-
         public Guid? MessageId { get; private set; }
-
         public TtsTelemetryRecord? Telemetry { get; private set; }
 
         public bool TryRecord(Guid messageId, TtsTelemetryRecord telemetry)

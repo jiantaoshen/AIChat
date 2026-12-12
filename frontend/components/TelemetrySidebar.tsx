@@ -112,8 +112,8 @@ export function TelemetrySidebar({
             value={formatVoiceState(ttsState)}
             detail={
               ttsState === "unsupported"
-                ? "language not supported by CosyVoice3"
-                : "local CosyVoice3"
+                ? "language not supported for speech"
+                : "local Kokoro"
             }
           />
           <TelemetryItem

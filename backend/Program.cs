@@ -10,7 +10,6 @@ using AiAvatar.Backend.Services.Persistence;
 using AiAvatar.Backend.Services.Speech;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -30,7 +29,7 @@ builder.Services
         "Ollama:ContextLength must be greater than zero.")
     .Validate(
         options => options.NumGpu >= -1,
-        "Ollama:NumGpu must be -1 or greater. Use 0 to reserve the GPU for CosyVoice on low-VRAM systems; -1 restores Ollama automatic GPU selection.")
+        "Ollama:NumGpu must be -1 or greater. Use 0 for CPU inference or -1 for automatic GPU selection.")
     .Validate(
         options => options.MaxOutputTokens > 0 && options.MaxOutputTokens < options.ContextLength,
         "Ollama:MaxOutputTokens must be greater than zero and smaller than ContextLength.")
@@ -42,20 +41,15 @@ builder.Services
 builder.Services.Configure<CharacterOptions>(
     builder.Configuration.GetSection(CharacterOptions.SectionName));
 builder.Services
-    .AddOptions<CosyVoiceOptions>()
-    .Bind(builder.Configuration.GetSection(CosyVoiceOptions.SectionName))
-    .Validate(
-        CosyVoiceOptionsValidation.HasValidEndpoint,
-        "CosyVoice:Host must identify a valid HTTP host and CosyVoice:Port must be between 1 and 65535 when CosyVoice is enabled.")
-    .Validate(
-        CosyVoiceOptionsValidation.HasValidLimits,
-        "CosyVoice:StartupTimeoutSeconds, CosyVoice:SynthesisTimeoutSeconds, and CosyVoice:MaxTextCharacters must all be greater than zero when CosyVoice is enabled.")
-    .Validate(
-        CosyVoiceOptionsValidation.HasRequiredRuntimePaths,
-        "CosyVoice:CosyVoiceRepo, CosyVoice:ModelPath, CosyVoice:ReferenceAudioPath, and CosyVoice:ReferenceTextPath must be configured when CosyVoice is enabled.")
-    .Validate(
-        CosyVoiceOptionsValidation.HasRequiredAutoStartPaths,
-        "CosyVoice:PythonExecutable and CosyVoice:ServiceScript must be configured when CosyVoice AutoStart is enabled.")
+    .AddOptions<KokoroOptions>()
+    .Bind(builder.Configuration.GetSection(KokoroOptions.SectionName))
+    .Validate(options =>
+        options.MaxTextCharacters > 0 && options.SynthesisTimeoutSeconds > 0 &&
+        !string.IsNullOrWhiteSpace(options.ChineseModelPath) &&
+        !string.IsNullOrWhiteSpace(options.EnglishModelPath) &&
+        !string.IsNullOrWhiteSpace(options.ChineseVoice) &&
+        !string.IsNullOrWhiteSpace(options.EnglishVoice),
+        "Kokoro requires a model path and voice for each language, a positive text limit, and a positive synthesis timeout.")
     .ValidateOnStart();
 
 var configuredDatabase = builder.Configuration.GetConnectionString("AvatarDatabase")
@@ -87,6 +81,7 @@ builder.Services.AddScoped<ISpeechRepository, SpeechRepository>();
 builder.Services.AddScoped<ChatTurnService>();
 builder.Services.AddSingleton<ConversationTurnGate>();
 builder.Services.AddScoped<SpeechSynthesisService>();
+builder.Services.AddSingleton<ISpeechSynthesizer, KokoroSpeechSynthesizer>();
 builder.Services.AddSingleton<TtsTelemetryQueue>();
 builder.Services.AddSingleton<ITtsTelemetrySink>(serviceProvider =>
     serviceProvider.GetRequiredService<TtsTelemetryQueue>());
@@ -109,17 +104,6 @@ builder.Services.AddHttpClient<OllamaClient>(client =>
 });
 builder.Services.AddTransient<IChatDecisionGenerator>(serviceProvider =>
     serviceProvider.GetRequiredService<OllamaClient>());
-
-builder.Services.AddHttpClient<CosyVoiceClient>((serviceProvider, client) =>
-{
-    var options = serviceProvider.GetRequiredService<IOptions<CosyVoiceOptions>>().Value;
-    client.BaseAddress = new Uri(options.BaseUrl);
-    client.Timeout = Timeout.InfiniteTimeSpan;
-});
-
-builder.Services.AddSingleton<CosyVoiceServerHostedService>();
-builder.Services.AddSingleton<IHostedService>(serviceProvider =>
-    serviceProvider.GetRequiredService<CosyVoiceServerHostedService>());
 
 builder.Services.AddCors(options =>
 {

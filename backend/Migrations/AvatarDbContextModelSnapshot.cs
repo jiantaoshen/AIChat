@@ -151,6 +151,11 @@ namespace AiAvatar.Backend.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
                     b.Property<double?>("RealTimeFactor")
                         .HasColumnType("REAL");
 
@@ -169,7 +174,7 @@ namespace AiAvatar.Backend.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("MessageId")
+                    b.HasIndex("MessageId", "Provider")
                         .IsUnique();
 
                     b.ToTable("TtsTelemetry", (string)null);
@@ -200,8 +205,8 @@ namespace AiAvatar.Backend.Migrations
             modelBuilder.Entity("AiAvatar.Backend.Data.Entities.TtsTelemetryEntity", b =>
                 {
                     b.HasOne("AiAvatar.Backend.Data.Entities.MessageEntity", "Message")
-                        .WithOne("TtsTelemetry")
-                        .HasForeignKey("AiAvatar.Backend.Data.Entities.TtsTelemetryEntity", "MessageId")
+                        .WithMany("TtsTelemetry")
+                        .HasForeignKey("MessageId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

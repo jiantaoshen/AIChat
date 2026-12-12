@@ -1,4 +1,5 @@
-// This entity stores one successful CosyVoice3 synthesis measurement for an assistant message.
+using AiAvatar.Backend.Models;
+
 namespace AiAvatar.Backend.Data.Entities;
 
 public sealed class TtsTelemetryEntity
@@ -8,6 +9,7 @@ public sealed class TtsTelemetryEntity
     public Guid MessageId { get; set; }
 
     public MessageEntity Message { get; set; } = null!;
+    public string Provider { get; set; } = TtsTelemetryRecord.ProviderName;
 
     public string Model { get; set; } = "";
 

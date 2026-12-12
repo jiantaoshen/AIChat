@@ -60,8 +60,7 @@ public sealed class ChatTurnServiceConcurrencyTests
         await generator.SecondCallStarted.Task.WaitAsync(cancellationToken);
 
         var secondContext = Assert.Single(
-            persistence.BuiltContexts.Where(
-                context => context.CurrentUserMessage == "second user"));
+            persistence.BuiltContexts, context => context.CurrentUserMessage == "second user");
 
         Assert.Collection(
             secondContext.Messages,

@@ -34,7 +34,7 @@ public sealed class SpeechRepository(AvatarDbContext db) : ISpeechRepository
 
         var entity = await db.TtsTelemetry
             .SingleOrDefaultAsync(
-                item => item.MessageId == messageId,
+                item => item.MessageId == messageId && item.Provider == TtsTelemetryRecord.ProviderName,
                 cancellationToken);
 
         if (entity is null)
@@ -42,6 +42,7 @@ public sealed class SpeechRepository(AvatarDbContext db) : ISpeechRepository
             entity = new TtsTelemetryEntity
             {
                 MessageId = messageId,
+                UsedCuda = false,
             };
             db.TtsTelemetry.Add(entity);
         }
@@ -49,10 +50,8 @@ public sealed class SpeechRepository(AvatarDbContext db) : ISpeechRepository
         entity.Model = telemetry.Model;
         entity.VoiceSource = telemetry.VoiceSource;
         entity.SynthesisDurationMs = telemetry.SynthesisDurationMs;
-        entity.AudioDurationMs = null;
-        entity.RealTimeFactor = null;
-        entity.UsedCuda = telemetry.UsedCuda;
-        entity.UsedFp16 = telemetry.UsedFp16;
+        entity.AudioDurationMs = telemetry.AudioDurationMs;
+        entity.RealTimeFactor = telemetry.RealTimeFactor;
         entity.CreatedAtUtc = DateTime.UtcNow;
 
         await db.SaveChangesAsync(cancellationToken);

@@ -12,7 +12,6 @@ Install:
 - Windows 11 x64
 - .NET 10 SDK x64
 - Node.js 24 or newer, including npm
-- Python 3.10 x64 from python.org with the Windows Python Launcher (`py.exe`)
 - Ollama
 - Git
 
@@ -22,7 +21,6 @@ Verify from PowerShell:
 dotnet --version
 node --version
 npm --version
-py -3.10 --version
 ollama --version
 git --version
 ```
@@ -33,41 +31,19 @@ The pinned Qwen model used by the application is:
 qwen3:4b-instruct-2507-q4_K_M
 ```
 
-CosyVoice model and voice-specific details are owned by [VOICE_TTS_SETUP_WINDOWS.md](VOICE_TTS_SETUP_WINDOWS.md).
+Kokoro model and voice settings are covered in [VOICE_TTS_SETUP_WINDOWS.md](VOICE_TTS_SETUP_WINDOWS.md).
 
 ## First-time setup
 
 Run commands from the repository root.
 
-### 1. Install the local CosyVoice3 runtime
+### 1. Install the Kokoro models
+
+Download the Kokoro models for Mandarin and English.
 
 ```powershell
-.\SETUP_COSYVOICE_WINDOWS.cmd
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-kokoro.ps1
 ```
-
-This creates the project-local TTS runtime under:
-
-```text
-tools/cosyvoice/
-├─ .venv/
-├─ CosyVoice/
-├─ models/Fun-CosyVoice3-0.5B-2512/
-└─ voice/
-```
-
-The default setup selects CUDA 12.1 PyTorch when `nvidia-smi` is available and CPU wheels otherwise.
-
-Optional setup modes:
-
-```powershell
-.\SETUP_COSYVOICE_WINDOWS.cmd -TorchBackend cpu
-.\SETUP_COSYVOICE_WINDOWS.cmd -TorchBackend cu121
-.\SETUP_COSYVOICE_WINDOWS.cmd -ModelSource modelscope
-```
-
-No Conda installation is required by this project.
-
-For custom reference voice requirements and TTS-specific behavior, see [VOICE_TTS_SETUP_WINDOWS.md](VOICE_TTS_SETUP_WINDOWS.md).
 
 ### 2. Install the application dependencies
 
@@ -99,10 +75,9 @@ Local services:
 Frontend:   http://localhost:3000
 Backend:    http://localhost:5191
 Ollama:     http://localhost:11434
-CosyVoice:  http://127.0.0.1:8188
 ```
 
-The backend automatically starts the local CosyVoice service when TTS is enabled and no compatible service is already listening on the configured port.
+Kokoro runs inside the backend and loads each speech model on its first use.
 
 This build intentionally contains no microphone, Push-to-Talk, Whisper, or ASR input path.
 
@@ -151,7 +126,7 @@ npm run dev
 
 If `frontend/.env.local` already exists, keep the existing file instead of overwriting local configuration.
 
-For manual CosyVoice service startup, health checks, reference voice configuration, or TTS-specific failures, use [VOICE_TTS_SETUP_WINDOWS.md](VOICE_TTS_SETUP_WINDOWS.md).
+For model paths, voice configuration, and speech troubleshooting, see [VOICE_TTS_SETUP_WINDOWS.md](VOICE_TTS_SETUP_WINDOWS.md).
 
 ## Database
 
@@ -187,6 +162,6 @@ npm ci
 
 This removes the existing install and recreates it from `package-lock.json`.
 
-### TTS service returns HTTP 500 or an old process is still on port 8188
+### Speech is unavailable
 
-See the TTS-specific troubleshooting section in [VOICE_TTS_SETUP_WINDOWS.md](VOICE_TTS_SETUP_WINDOWS.md). A stale Python/CUDA process can survive application restarts; terminate the old listener or restart Windows before changing application code.
+Check the Kokoro model status and backend logs using [VOICE_TTS_SETUP_WINDOWS.md](VOICE_TTS_SETUP_WINDOWS.md).

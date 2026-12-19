@@ -249,8 +249,6 @@ export function useChatSession() {
     voiceEnabled,
     isConversationLoading: state.isConversationLoading,
     archiveRevision: state.archiveRevision,
-    isLogOpen: state.isLogOpen,
-    setIsLogOpen: (open: boolean) => dispatch({ type: "logOpenChanged", open }),
     sendMessage,
     replayVoice,
     loadConversation,

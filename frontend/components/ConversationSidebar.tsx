@@ -1,4 +1,4 @@
-// This component renders the SQLite-backed conversation archive and user-facing voice/session controls in the right sidebar.
+// This component renders the SQLite-backed conversation archive and voice/session controls.
 import { useEffect, useMemo, useState } from "react";
 import {
   LoaderCircleIcon,
@@ -30,7 +30,6 @@ interface ConversationSidebarProps {
   onSelectConversation: (conversationId: string) => void;
   onNewConversation: () => void;
   onToggleVoice: () => void;
-  onOpenLog: () => void;
 }
 
 export function ConversationSidebar({
@@ -41,7 +40,6 @@ export function ConversationSidebar({
   onSelectConversation,
   onNewConversation,
   onToggleVoice,
-  onOpenLog,
 }: ConversationSidebarProps) {
   const [conversations, setConversations] = useState<ConversationArchiveItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -125,14 +123,20 @@ export function ConversationSidebar({
 
   return (
     <>
-      <Card className="flex h-[calc(100dvh-2rem)] min-h-0 max-h-[calc(100dvh-2rem)] flex-col gap-3 overflow-hidden rounded-3xl p-4 shadow-sm">
+      <Card
+        role="complementary"
+        aria-labelledby="conversation-archive-title"
+        className="h-52 min-h-0 min-w-0 gap-3 overflow-hidden rounded-3xl p-4 xl:h-full"
+      >
         <CardHeader className="shrink-0 gap-3 border-b p-0 pb-4">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs font-bold uppercase tracking-widest text-primary">
                 Local storage
               </p>
-              <CardTitle className="truncate text-xl">Conversation archive</CardTitle>
+              <CardTitle className="truncate text-xl">
+                <h2 id="conversation-archive-title">Conversation archive</h2>
+              </CardTitle>
             </div>
             <Button
               type="button"
@@ -232,13 +236,6 @@ export function ConversationSidebar({
               })}
             </div>
           </ScrollArea>
-
-          <div className="grid shrink-0 gap-3 border-t pt-4">
-            <Button type="button" size="lg" onClick={onOpenLog}>
-              <MessageSquareTextIcon />
-              Conversation log
-            </Button>
-          </div>
         </CardContent>
       </Card>
 

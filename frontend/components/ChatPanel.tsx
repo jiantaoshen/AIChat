@@ -1,7 +1,7 @@
-// This component composes the avatar stage, chat composer, and SQLite-backed conversation archive for one local chat session.
+// This component lays out the conversation archive, avatar chat, and current conversation log.
 import { AvatarStage } from "@/components/AvatarStage";
 import { ChatComposer } from "@/components/ChatComposer";
-import { ChatLogModal } from "@/components/ChatLogModal";
+import { ChatLogSidebar } from "@/components/ChatLogSidebar";
 import { ConversationSidebar } from "@/components/ConversationSidebar";
 import { useChatSession } from "@/hooks/useChatSession";
 
@@ -10,8 +10,20 @@ export function ChatPanel() {
 
   return (
     <main className="min-h-screen bg-muted p-4 text-foreground">
-      <div className="mx-auto grid min-h-[calc(100vh-2rem)] max-w-[1600px] grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <section className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-4">
+      <div className="mx-auto grid max-w-[1600px] grid-cols-1 gap-4 xl:h-[calc(100dvh-2rem)] xl:min-h-[32rem] xl:grid-cols-[18rem_minmax(0,1fr)_18rem] 2xl:grid-cols-[20rem_minmax(0,1fr)_20rem]">
+        <ConversationSidebar
+          activeConversationId={chat.conversationId}
+          archiveRevision={chat.archiveRevision}
+          isConversationLoading={chat.isConversationLoading}
+          voiceEnabled={chat.voiceEnabled}
+          onSelectConversation={(conversationId) =>
+            void chat.loadConversation(conversationId)
+          }
+          onNewConversation={chat.resetConversation}
+          onToggleVoice={chat.toggleVoice}
+        />
+
+        <section className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] gap-4">
           <AvatarStage
             emotion={chat.decision.emotion}
             emotionIntensity={chat.decision.emotionIntensity}
@@ -37,26 +49,11 @@ export function ChatPanel() {
           />
         </section>
 
-        <ConversationSidebar
-          activeConversationId={chat.conversationId}
-          archiveRevision={chat.archiveRevision}
-          isConversationLoading={chat.isConversationLoading}
-          voiceEnabled={chat.voiceEnabled}
-          onSelectConversation={(conversationId) =>
-            void chat.loadConversation(conversationId)
-          }
-          onNewConversation={chat.resetConversation}
-          onToggleVoice={chat.toggleVoice}
-          onOpenLog={() => chat.setIsLogOpen(true)}
+        <ChatLogSidebar
+          messages={chat.messages}
+          isThinking={chat.operationalState === "thinking"}
         />
       </div>
-
-      <ChatLogModal
-        open={chat.isLogOpen}
-        messages={chat.messages}
-        operationalState={chat.operationalState}
-        onClose={() => chat.setIsLogOpen(false)}
-      />
     </main>
   );
 }

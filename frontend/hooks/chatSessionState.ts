@@ -36,7 +36,6 @@ export interface ChatSessionState {
   ttsError: string | null;
   isConversationLoading: boolean;
   archiveRevision: number;
-  isLogOpen: boolean;
 }
 
 export type ChatSessionAction =
@@ -58,7 +57,6 @@ export type ChatSessionAction =
       messages: ChatMessage[];
     }
   | { type: "conversationLoadFailed"; message: string }
-  | { type: "logOpenChanged"; open: boolean }
   | { type: "reset" };
 
 export function createInitialChatSessionState(): ChatSessionState {
@@ -74,7 +72,6 @@ export function createInitialChatSessionState(): ChatSessionState {
     ttsError: null,
     isConversationLoading: false,
     archiveRevision: 0,
-    isLogOpen: false,
   };
 }
 
@@ -150,7 +147,6 @@ export function chatSessionReducer(
         ttsError: null,
         chatState: "idle",
         isConversationLoading: true,
-        isLogOpen: false,
       };
 
     case "conversationLoaded":
@@ -175,9 +171,6 @@ export function chatSessionReducer(
         error: action.message,
         isConversationLoading: false,
       };
-
-    case "logOpenChanged":
-      return { ...state, isLogOpen: action.open };
 
     case "reset":
       return {
